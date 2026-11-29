@@ -26,6 +26,21 @@ export function sedesDeAsignaciones(asignaciones: Asignacion[], ubicaciones: Ubi
   return ubicaciones.filter((s) => asignaciones.some((a) => cubreSede(a, s))).sort((a, b) => a.fl_nombre.localeCompare(b.fl_nombre))
 }
 
+/**
+ * Comerciales activos que llevan alguna de estas sedes (por sus asignaciones; los antiguos sin
+ * asignaciones, por su sede principal). Para ofrecerlos en los filtros aunque aún no tengan
+ * oportunidades.
+ */
+export function comercialesDeSedes(usuarios: UsuarioApp[], asignaciones: Asignacion[], sedes: Ubicacion[]): UsuarioApp[] {
+  return usuarios.filter((us) => {
+    if (us.fl_activo === false) return false
+    const suyas = asignaciones.filter((a) => a._fl_usuarioapp_value === us.fl_usuarioappid)
+    // Quien tiene asignaciones lleva oportunidades sea cual sea su rol (p. ej. un administrador de EBRO).
+    if (suyas.length) return sedes.some((s) => suyas.some((a) => cubreSede(a, s)))
+    return us.fl_rol === RolApp.Concesionario && sedes.some((s) => us._fl_ubicacion_value === s.fl_ubicacionid)
+  })
+}
+
 /** Usuarios activos que llevan esa sede (o su concesionario entero): los que pueden llevar sus oportunidades. */
 export async function fetchComercialesDeSede(ubicacionId: string, concesionarioId: string): Promise<UsuarioApp[]> {
   const asignaciones = await listRecords<Asignacion>(Tables.Asignacion, {

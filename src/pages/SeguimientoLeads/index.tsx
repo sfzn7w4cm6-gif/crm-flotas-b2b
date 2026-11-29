@@ -11,10 +11,11 @@ import { Buscador, FiltroMulti } from '../../components/filtros/Filtros'
 import { fetchTodosLosLeads } from '../../lib/leadsService'
 import { fetchMiHistorico } from '../../lib/actividadService'
 import { fetchModelos } from '../../lib/catalogosService'
-import { coincideBusqueda, coincideModelo, fetchTextosExtra, textoBusqueda } from '../../lib/filtrosLeads'
-import { fetchConcesionarios, fetchUbicaciones } from '../../lib/usuariosService'
+import { claveComercial, coincideBusqueda, coincideModelo, fetchTextosExtra, opcionesComercial, textoBusqueda } from '../../lib/filtrosLeads'
+import { fetchConcesionarios, fetchUbicaciones, fetchUsuariosApp } from '../../lib/usuariosService'
+import { comercialesDeSedes, fetchAsignaciones } from '../../lib/asignacionesService'
 import { fetchZonas } from '../../lib/catalogosService'
-import type { Concesionario, Fase, Lead, Modelo, Ubicacion, Zona } from '../../lib/types'
+import type { Asignacion, Concesionario, Fase, Lead, Modelo, Ubicacion, UsuarioApp, Zona } from '../../lib/types'
 import { descargarExcel } from '../../lib/excelExport'
 import { ConfigTarjetas, VistaPipeline } from '../MisLeads/VistaPipeline'
 import { guardarCamposTarjeta, leerCamposTarjeta, type CampoTarjeta } from '../MisLeads/camposTarjeta'
@@ -53,6 +54,11 @@ export function SeguimientoLeads() {
   const [zonasSel, setZonasSel] = useState<string[]>([])
   const [concesionariosSel, setConcesionariosSel] = useState<string[]>([])
   const [ubicacionesSel, setUbicacionesSel] = useState<string[]>([])
+  // Quién lleva la oportunidad: separa a las personas que comparten sede (p. ej. "Sin concesionario").
+  const [comercialesSel, setComercialesSel] = useState<string[]>([])
+  // Solo para ofrecer en ese filtro a quien aún no tiene oportunidades; si no se pueden leer, no pasa nada.
+  const [usuariosApp, setUsuariosApp] = useState<UsuarioApp[]>([])
+  const [asignaciones, setAsignaciones] = useState<Asignacion[]>([])
   const [fases, setFases] = useState<Fase[]>(() => fasesDeUrl(params))
   const [modelosSel, setModelosSel] = useState<string[]>([])
   const [empresasSel, setEmpresasSel] = useState<string[]>([])
@@ -81,6 +87,12 @@ export function SeguimientoLeads() {
     })
     fetchModelos()
       .then(setModelos)
+      .catch(() => undefined)
+    fetchUsuariosApp()
+      .then(setUsuariosApp)
+      .catch(() => undefined)
+    fetchAsignaciones()
+      .then(setAsignaciones)
       .catch(() => undefined)
     fetchTextosExtra()
       .then(setExtras)
@@ -130,6 +142,26 @@ export function SeguimientoLeads() {
   const nombreUbicacion = useMemo(() => new Map(ubicaciones.map((u) => [u.fl_ubicacionid, u.fl_nombre])), [ubicaciones])
   const ctx = useMemo(() => ({ nombreConcesionario, nombreUbicacion }), [nombreConcesionario, nombreUbicacion])
 
+  // Comerciales que se pueden elegir: los que llevan alguna oportunidad dentro de la zona, el
+  // concesionario y la sede ya elegidos.
+  const opcionesComerciales = useMemo(
+    () =>
+      opcionesComercial(
+        leads.filter((l) => {
+          if (zonasSel.length && !ubicacionIdsDeZona.has(l._fl_ubicacion_value)) return false
+          if (concesionariosSel.length && !concesionariosSel.includes(l._fl_concesionario_value)) return false
+          if (ubicacionesSel.length && !ubicacionesSel.includes(l._fl_ubicacion_value)) return false
+          return true
+        }),
+        comercialesDeSedes(
+          usuariosApp,
+          asignaciones,
+          ubicacionesSel.length ? ubicacionesDelConcesionario.filter((u) => ubicacionesSel.includes(u.fl_ubicacionid)) : ubicacionesDelConcesionario,
+        ),
+      ),
+    [leads, zonasSel, ubicacionIdsDeZona, concesionariosSel, ubicacionesSel, usuariosApp, asignaciones, ubicacionesDelConcesionario],
+  )
+
   const opcionesEmpresa = useMemo(() => {
     const m = new Map<string, string>()
     for (const l of leads)
@@ -155,6 +187,7 @@ export function SeguimientoLeads() {
       if (zonasSel.length && !ubicacionIdsDeZona.has(l._fl_ubicacion_value)) return false
       if (concesionariosSel.length && !concesionariosSel.includes(l._fl_concesionario_value)) return false
       if (ubicacionesSel.length && !ubicacionesSel.includes(l._fl_ubicacion_value)) return false
+      if (comercialesSel.length && !comercialesSel.includes(claveComercial(l))) return false
       if (fases.length && !fases.includes(l.fl_faseactual)) return false
       if (empresasSel.length && !(l._fl_empresa_value && empresasSel.includes(l._fl_empresa_value))) return false
       if (mods.length && !coincideModelo(l, mods)) return false
@@ -163,18 +196,19 @@ export function SeguimientoLeads() {
       if (busqueda.trim() && !coincideBusqueda(indice.get(l.fl_leadid) ?? '', busqueda)) return false
       return true
     })
-  }, [leads, indice, modelos, zonasSel, ubicacionIdsDeZona, concesionariosSel, ubicacionesSel, fases, empresasSel, modelosSel, busqueda, soloSinDescuento, periodo])
+  }, [leads, indice, modelos, zonasSel, ubicacionIdsDeZona, concesionariosSel, ubicacionesSel, comercialesSel, fases, empresasSel, modelosSel, busqueda, soloSinDescuento, periodo])
 
   const hayFiltros =
     busqueda.trim() !== '' ||
     soloSinDescuento ||
     periodo.length > 0 ||
-    zonasSel.length + concesionariosSel.length + ubicacionesSel.length + fases.length + modelosSel.length + empresasSel.length > 0
+    zonasSel.length + concesionariosSel.length + ubicacionesSel.length + comercialesSel.length + fases.length + modelosSel.length + empresasSel.length > 0
   const limpiarFiltros = () => {
     setBusqueda('')
     setZonasSel([])
     setConcesionariosSel([])
     setUbicacionesSel([])
+    setComercialesSel([])
     setFases([])
     setModelosSel([])
     setEmpresasSel([])
@@ -261,6 +295,7 @@ export function SeguimientoLeads() {
               setZonasSel(v)
               setConcesionariosSel([])
               setUbicacionesSel([])
+              setComercialesSel([])
               setEmpresasSel([])
             }}
           />
@@ -271,6 +306,7 @@ export function SeguimientoLeads() {
             onChange={(v) => {
               setConcesionariosSel(v)
               setUbicacionesSel([])
+              setComercialesSel([])
               setEmpresasSel([])
             }}
           />
@@ -278,8 +314,12 @@ export function SeguimientoLeads() {
             etiqueta="Sede"
             opciones={ubicacionesDelConcesionario.map((u) => ({ value: u.fl_ubicacionid, label: u.fl_nombre }))}
             value={ubicacionesSel}
-            onChange={setUbicacionesSel}
+            onChange={(v) => {
+              setUbicacionesSel(v)
+              setComercialesSel([])
+            }}
           />
+          <FiltroMulti etiqueta="Comercial" opciones={opcionesComerciales} value={comercialesSel} onChange={setComercialesSel} />
           <FiltroMulti etiqueta="Fase" opciones={OPCIONES_FASE} value={fases} onChange={setFases} />
           <FiltroMulti etiqueta="Modelo" opciones={modelos.map((m) => ({ value: m.fl_modeloid, label: m.fl_nombre }))} value={modelosSel} onChange={setModelosSel} />
           <FiltroMulti etiqueta="Empresa" opciones={opcionesEmpresa} value={empresasSel} onChange={setEmpresasSel} />

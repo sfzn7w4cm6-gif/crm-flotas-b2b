@@ -2,7 +2,7 @@ import { fechaCorta, normalizarTexto } from './formato'
 import { fetchTextosNotas } from './notasService'
 import { fetchMisTareas } from './tareasService'
 import { FaseLabel, ModoFinanciacionLabel, PlazoDecisionLabel } from './types'
-import type { Lead, Modelo } from './types'
+import type { Lead, Modelo, UsuarioApp } from './types'
 
 // Busqueda y filtros comunes a Mis leads (concesionario) y Seguimiento (equipo de ventas).
 
@@ -56,6 +56,30 @@ export function textoBusqueda(l: Lead, extra: (string | undefined)[] = []): stri
 export function coincideBusqueda(texto: string, busqueda: string): boolean {
   const palabras = normalizarTexto(busqueda).split(/\s+/).filter(Boolean)
   return palabras.every((p) => texto.includes(p))
+}
+
+/**
+ * Clave del comercial de una oportunidad: su perfil (`fl_comercial`). Las oportunidades antiguas
+ * que solo guardan el nombre se agrupan por ese nombre.
+ */
+export function claveComercial(l: Lead): string {
+  if (l._fl_comercial_value) return l._fl_comercial_value
+  return l.fl_comercialresponsable ? `nombre:${normalizarTexto(l.fl_comercialresponsable)}` : ''
+}
+
+/**
+ * Opciones del filtro "Comercial": los comerciales asignados a las sedes elegidas y los que
+ * llevan alguna de estas oportunidades. Sirve para separar a las personas que comparten sede
+ * (p. ej. las de "Sin concesionario").
+ */
+export function opcionesComercial(leads: Lead[], asignados: UsuarioApp[] = []): { value: string; label: string }[] {
+  const m = new Map<string, string>()
+  for (const us of asignados) m.set(us.fl_usuarioappid, us.fl_nombre)
+  for (const l of leads) {
+    const clave = claveComercial(l)
+    if (clave && l.fl_comercialresponsable && !m.has(clave)) m.set(clave, l.fl_comercialresponsable)
+  }
+  return [...m].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([value, label]) => ({ value, label }))
 }
 
 /**

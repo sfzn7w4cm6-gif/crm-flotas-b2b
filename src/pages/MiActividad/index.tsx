@@ -9,7 +9,7 @@ import { fetchMisLeads, fetchTodosLosLeads } from '../../lib/leadsService'
 import { calcularHitos, dentroDePeriodos, fetchMiHistorico, nombrePeriodos, periodoActual, rangoPeriodo, resumenPeriodos } from '../../lib/actividadService'
 import type { PeriodoMulti } from '../../lib/actividadService'
 import { fetchModelos } from '../../lib/catalogosService'
-import { coincideModelo } from '../../lib/filtrosLeads'
+import { claveComercial, coincideModelo, opcionesComercial } from '../../lib/filtrosLeads'
 import { crearNotaConAdjuntos } from '../../lib/notasService'
 import {
   cambiarEstadoTarea,
@@ -19,10 +19,11 @@ import {
   tareaAbierta,
   tareaVencida,
 } from '../../lib/tareasService'
-import { fetchConcesionarios, fetchUbicaciones } from '../../lib/usuariosService'
+import { fetchConcesionarios, fetchUbicaciones, fetchUsuariosApp } from '../../lib/usuariosService'
+import { comercialesDeSedes, fetchAsignaciones } from '../../lib/asignacionesService'
 import { fetchZonas } from '../../lib/catalogosService'
 import { FASES_ACTIVAS, Fase, FaseLabel } from '../../lib/types'
-import type { Concesionario, EstadoTarea, FaseHistorico, Lead, Modelo, Objetivo, Tarea, Ubicacion, Zona } from '../../lib/types'
+import type { Asignacion, Concesionario, EstadoTarea, FaseHistorico, Lead, Modelo, Objetivo, Tarea, Ubicacion, UsuarioApp, Zona } from '../../lib/types'
 import { PeriodoFiltro } from './PeriodoFiltro'
 import { AvisoDescuentos } from '../../components/AvisoDescuentos'
 import { descuentoPendiente } from '../../lib/descuento'
@@ -126,6 +127,11 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
   const [zonaFiltroTabla, setZonaFiltroTabla] = useState<string[]>([])
   const [concesionarioFiltroTabla, setConcesionarioFiltroTabla] = useState<string[]>([])
   const [sedeFiltroTabla, setSedeFiltroTabla] = useState<string[]>([])
+  // Quién lleva la oportunidad: separa a las personas que comparten sede (p. ej. "Sin concesionario").
+  const [comercialFiltroTabla, setComercialFiltroTabla] = useState<string[]>([])
+  // Solo para ofrecer en ese filtro a quien aún no tiene oportunidades; si no se pueden leer, no pasa nada.
+  const [usuariosApp, setUsuariosApp] = useState<UsuarioApp[]>([])
+  const [asignaciones, setAsignaciones] = useState<Asignacion[]>([])
   const [modeloFiltroTabla, setModeloFiltroTabla] = useState<string[]>([])
   const [verTodas, setVerTodas] = useState(false)
   const [calendario, setCalendario] = useState(false)
@@ -184,6 +190,12 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
           setModelos(m)
         })
         .finally(() => setCargando(false))
+      fetchUsuariosApp()
+        .then(setUsuariosApp)
+        .catch(() => undefined)
+      fetchAsignaciones()
+        .then(setAsignaciones)
+        .catch(() => undefined)
       return
     }
     Promise.all([
@@ -231,6 +243,25 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
     [ubicacionesDeZonaTabla, concesionarioFiltroTabla],
   )
 
+  // Comerciales que se pueden elegir: los que llevan alguna oportunidad dentro de la zona, el
+  // concesionario y la sede ya elegidos (con "Sin concesionario", las personas de EBRO).
+  const opcionesComercialTabla = useMemo(() => {
+    if (!red) return []
+    return opcionesComercial(
+      leads.filter((l) => {
+        if (zonaFiltroTabla.length && !zonaFiltroTabla.includes(ubicacionPorId.get(l._fl_ubicacion_value)?._fl_zona_value ?? '')) return false
+        if (concesionarioFiltroTabla.length && !concesionarioFiltroTabla.includes(l._fl_concesionario_value)) return false
+        if (sedeFiltroTabla.length && !sedeFiltroTabla.includes(l._fl_ubicacion_value)) return false
+        return true
+      }),
+      comercialesDeSedes(
+        usuariosApp,
+        asignaciones,
+        sedeFiltroTabla.length ? ubicacionesDelConcesionarioTabla.filter((u) => sedeFiltroTabla.includes(u.fl_ubicacionid)) : ubicacionesDelConcesionarioTabla,
+      ),
+    )
+  }, [red, leads, ubicacionPorId, zonaFiltroTabla, concesionarioFiltroTabla, sedeFiltroTabla, usuariosApp, asignaciones, ubicacionesDelConcesionarioTabla])
+
   // Tabla general (solo red): todos los leads, acotados a la fecha de alta
   // dentro de SU PROPIO periodo (periodoTabla) — independiente del periodo
   // de las 4 tarjetas de arriba.
@@ -249,10 +280,11 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
       if (zonaFiltroTabla.length && !zonaFiltroTabla.includes(ubicacionPorId.get(l._fl_ubicacion_value)?._fl_zona_value ?? '')) return false
       if (concesionarioFiltroTabla.length && !concesionarioFiltroTabla.includes(l._fl_concesionario_value)) return false
       if (sedeFiltroTabla.length && !sedeFiltroTabla.includes(l._fl_ubicacion_value)) return false
+      if (comercialFiltroTabla.length && !comercialFiltroTabla.includes(claveComercial(l))) return false
       if (modsFiltro.length && !coincideModelo(l, modsFiltro)) return false
       return true
     })
-  }, [red, leads, periodoTabla, personal, ubicacionPorId, zonaFiltroTabla, concesionarioFiltroTabla, sedeFiltroTabla, modeloFiltroTabla, modelos])
+  }, [red, leads, periodoTabla, personal, ubicacionPorId, zonaFiltroTabla, concesionarioFiltroTabla, sedeFiltroTabla, comercialFiltroTabla, modeloFiltroTabla, modelos])
 
   const nombreZona = useMemo(() => new Map(zonas.map((z) => [z.fl_zonaid, z.fl_nombre])), [zonas])
 
@@ -473,6 +505,7 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
                 setZonaFiltroTabla(v)
                 setConcesionarioFiltroTabla([])
                 setSedeFiltroTabla([])
+                setComercialFiltroTabla([])
               }}
             />
             <FiltroMulti
@@ -482,16 +515,21 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
               onChange={(v) => {
                 setConcesionarioFiltroTabla(v)
                 setSedeFiltroTabla([])
+                setComercialFiltroTabla([])
               }}
             />
             <FiltroMulti
               etiqueta="Sede"
               opciones={ubicacionesDelConcesionarioTabla.map((u) => ({ value: u.fl_ubicacionid, label: u.fl_nombre }))}
               value={sedeFiltroTabla}
-              onChange={setSedeFiltroTabla}
+              onChange={(v) => {
+                setSedeFiltroTabla(v)
+                setComercialFiltroTabla([])
+              }}
             />
+            <FiltroMulti etiqueta="Comercial" opciones={opcionesComercialTabla} value={comercialFiltroTabla} onChange={setComercialFiltroTabla} />
             <FiltroMulti etiqueta="Modelo" opciones={modelos.map((m) => ({ value: m.fl_modeloid, label: m.fl_nombre }))} value={modeloFiltroTabla} onChange={setModeloFiltroTabla} />
-            {(zonaFiltroTabla.length > 0 || concesionarioFiltroTabla.length > 0 || sedeFiltroTabla.length > 0 || modeloFiltroTabla.length > 0) && (
+            {(zonaFiltroTabla.length > 0 || concesionarioFiltroTabla.length > 0 || sedeFiltroTabla.length > 0 || comercialFiltroTabla.length > 0 || modeloFiltroTabla.length > 0) && (
               <button
                 type="button"
                 className="lista-limpiar"
@@ -499,6 +537,7 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
                   setZonaFiltroTabla([])
                   setConcesionarioFiltroTabla([])
                   setSedeFiltroTabla([])
+                  setComercialFiltroTabla([])
                   setModeloFiltroTabla([])
                 }}
               >

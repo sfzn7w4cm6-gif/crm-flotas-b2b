@@ -135,6 +135,7 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
   const [asignaciones, setAsignaciones] = useState<Asignacion[]>([])
   const [modeloFiltroTabla, setModeloFiltroTabla] = useState<string[]>([])
   const [verTodas, setVerTodas] = useState(false)
+  const [exportando, setExportando] = useState(false)
   const [calendario, setCalendario] = useState(false)
   // Tareas cerradas desde esta pantalla: se siguen mostrando (tachadas) hasta recargar.
   const [cambiadas, setCambiadas] = useState<Set<string>>(new Set())
@@ -429,6 +430,71 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
   const etiquetaPeriodo = nombrePeriodos(periodo)
   const etiquetaPeriodoTabla = nombrePeriodos(periodoTabla)
   const abiertos = leads.filter((l) => l.fl_faseactual !== Fase.Perdido)
+
+  // Exporta a Excel la tabla de oportunidades tal y como se ve: mismas filas, desglose y filtros.
+  const exportarTabla = async () => {
+    setExportando(true)
+    try {
+      const { exportarTablaFasesExcel } = await import('../../lib/tablaFasesExcel')
+      const elegidos = (etiqueta: string, ids: string[], nombre: (id: string) => string | undefined) =>
+        ids.length ? [`${etiqueta}: ${ids.map((id) => nombre(id) ?? '').filter(Boolean).join(', ')}`] : []
+      const filtros = [
+        ...elegidos('Zona', zonaFiltroTabla, (id) => nombreZona.get(id)),
+        ...elegidos('Concesionario', concesionarioFiltroTabla, (id) => nombreConc.get(id)),
+        ...elegidos('Sede', sedeFiltroTabla, (id) => nombreUbic.get(id)),
+        ...elegidos('Comercial', comercialFiltroTabla, (id) => opcionesComercialTabla.find((o) => o.value === id)?.label),
+        ...elegidos('Modelo', modeloFiltroTabla, (id) => modelos.find((m) => m.fl_modeloid === id)?.fl_nombre),
+      ]
+      const nombreVista = porComercial ? 'Concesionario → Comercial' : (opcionesVista.find((o) => o.value === vista)?.label ?? '')
+      const detalles = [
+        `Periodo: ${etiquetaPeriodoTabla} · Vista: ${nombreVista}`,
+        filtros.length ? `Filtros: ${filtros.join(' · ')}` : 'Sin filtros: toda la red',
+        `Generado el ${hoy.toLocaleDateString('es-ES')} · ${leadsTabla.length} oportunidades`,
+      ]
+      const nombreArchivo = `oportunidades-ebro-business-${hoy.toISOString().slice(0, 10)}`
+      if (vista === 'modelo') {
+        await exportarTablaFasesExcel({
+          titulo: 'Oportunidades por modelo',
+          detalles: [...detalles, 'Una oportunidad interesada en varios modelos cuenta una vez en cada uno.'],
+          columnaPrincipal: 'Modelo',
+          columnaTotal: 'Oportunidades',
+          columnas: [],
+          filas: rankingModelos.map((r) => ({ nombre: r.nombre, total: r.total, valores: [], nivel: 0 })),
+          nombreArchivo,
+        })
+        return
+      }
+      const valores = (f: FilaDetalle) => [...fasesTabla.map((fase) => f.porFase[fase]), ...(conPerdidos ? [f.perdidos] : [])]
+      const totalPorFase: Partial<Record<Fase, number>> = {}
+      for (const l of leadsTabla) if (l.fl_faseactual !== Fase.Perdido) totalPorFase[l.fl_faseactual] = (totalPorFase[l.fl_faseactual] ?? 0) + 1
+      await exportarTablaFasesExcel({
+        titulo: 'Oportunidades por fase',
+        detalles,
+        columnaPrincipal: luegoPor ? `${COLUMNA_PRINCIPAL[agruparPor]} / ${COLUMNA_PRINCIPAL[luegoPor]}` : COLUMNA_PRINCIPAL[agruparPor],
+        columnaTotal: 'Total',
+        columnas: [...fasesTabla.map((f) => ({ label: FASE_LABEL_CORTO[f], color: FASE_TINT[f] })), ...(conPerdidos ? [{ label: 'Perdido', color: FASE_TINT[Fase.Perdido] }] : [])],
+        filas: gruposAnidados.flatMap((g) => [
+          { nombre: g.nombre, total: g.total, valores: valores(g), nivel: 0 as const },
+          ...g.hijos.map((h) => ({ nombre: h.nombre, total: h.total, valores: valores(h), nivel: 1 as const })),
+        ]),
+        // Con Modelo de por medio una oportunidad cuenta en varias filas: ahí el total no sumaría.
+        total:
+          agruparPor === 'modelo'
+            ? undefined
+            : {
+                nombre: 'Total',
+                total: leadsTabla.length,
+                valores: [...fasesTabla.map((f) => totalPorFase[f]), ...(conPerdidos ? [leadsTabla.filter((l) => l.fl_faseactual === Fase.Perdido).length] : [])],
+              },
+        nombreArchivo,
+      })
+    } catch (e) {
+      console.error(e)
+      window.alert('No se ha podido generar el Excel. Inténtalo de nuevo.')
+    } finally {
+      setExportando(false)
+    }
+  }
   const vehiculosAbiertos = abiertos.reduce((acc, l) => acc + (l.fl_numvehiculosrenovarampliar || 0), 0)
 
   return (
@@ -483,7 +549,17 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
             <span className="inicio-bloque-nota">
               {leadsTabla.length} de {etiquetaPeriodoTabla}
             </span>
-            <Link to="/seguimiento" className="inicio-icono-btn" title="Ver el listado completo en Seguimiento de oportunidades" aria-label="Ver el listado completo en Seguimiento de oportunidades">
+            <button
+              type="button"
+              className="inicio-icono-btn"
+              onClick={exportarTabla}
+              disabled={exportando || leadsTabla.length === 0}
+              title={exportando ? 'Generando el Excel…' : 'Exportar esta tabla a Excel'}
+              aria-label="Exportar esta tabla a Excel"
+            >
+              <Icon name="download" size={15} />
+            </button>
+            <Link to="/seguimiento" className="inicio-icono-btn inicio-icono-btn-junto" title="Ver el listado completo en Seguimiento de oportunidades" aria-label="Ver el listado completo en Seguimiento de oportunidades">
               <Icon name="expand" size={15} />
             </Link>
           </div>

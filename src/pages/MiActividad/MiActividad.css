@@ -172,6 +172,14 @@
   color: var(--color-text-muted);
   cursor: pointer;
 }
+/* Segundo icono de la misma cabecera: va pegado al anterior, no empujado al borde. */
+.inicio-icono-btn-junto {
+  margin-left: 0;
+}
+.inicio-icono-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 .inicio-icono-btn:hover {
   background: var(--color-surface-alt);
   color: var(--color-text);

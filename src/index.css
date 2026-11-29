@@ -28,32 +28,9 @@
   --radius-sm: 7px;
   --radius-md: 14px;
   --sans: 'Segoe UI', system-ui, Roboto, sans-serif;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #1d1d1b;
-    --color-surface: #262622;
-    --color-surface-alt: #2d2d28;
-    --color-border: #3c3b35;
-    --color-text: #f5f3eb;
-    --color-text-muted: #b9b2a6;
-    --color-primary: #f5f3eb;
-    --color-primary-hover: #ffffff;
-    --color-primary-contrast: #1d1d1b;
-    --color-accent: #c1b6a3;
-    --color-accent-bg: #332e27;
-    --color-success: #4ac174;
-    --color-success-bg: #113322;
-    --color-danger: #e0786b;
-    --color-danger-bg: #3a1f1a;
-    --color-warning: #f2c14e;
-    --color-warning-bg: #3a2f0d;
-    --color-naranja: #f59a5b;
-    --color-naranja-bg: #3d2312;
-    --color-focus: #f5f3eb;
-  }
+  /* Tema claro fijo: la app no sigue el modo oscuro del dispositivo ni del
+     navegador (decision del negocio: todos los usuarios la ven igual). */
+  color-scheme: only light;
 }
 
 * {

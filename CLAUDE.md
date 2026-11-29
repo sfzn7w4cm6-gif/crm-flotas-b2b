@@ -614,6 +614,9 @@ comprueba que no aparecen datos de demo.
 - Fases con rampa ordinal de gris a negro (`FASE_COLORS` en `StatusBadge.tsx`). Perdido en rojo
   aparte. Pendiente de descuento en naranja (`--color-naranja*`).
 - Tipografía Segoe UI. Barra lateral negra colapsable con la foto de la trasera de un EBRO.
+- **Tema claro fijo** (29/11/2026): la app no sigue el modo oscuro del dispositivo ni del
+  navegador. No hay bloque `prefers-color-scheme: dark`; `index.css` e `index.html` declaran
+  `color-scheme: only light`. Todos los usuarios ven la misma interfaz.
 - Textos formales y en español de España.
 
 ## 17. Pendientes conocidos (11/11/2026)

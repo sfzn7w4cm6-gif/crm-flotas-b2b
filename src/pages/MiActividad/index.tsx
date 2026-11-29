@@ -33,8 +33,8 @@ import './MiActividad.css'
 
 const TAREAS_VISIBLES = 5
 
-type VistaTabla = 'zona' | 'concesionario' | 'ubicacion' | 'modelo'
-type VistaId = 'zona-concesionario' | 'concesionario-sede' | 'zona' | 'concesionario' | 'sede' | 'modelo'
+type VistaTabla = 'zona' | 'concesionario' | 'ubicacion' | 'modelo' | 'comercial'
+type VistaId = 'zona-concesionario' | 'concesionario-sede' | 'concesionario-comercial' | 'zona' | 'concesionario' | 'sede' | 'modelo'
 // Opción del desplegable que abre el diálogo de vista nueva (no es una vista).
 const NUEVA_VISTA = 'nueva'
 // Vistas ya armadas (como un desplegable de informes, no dos selectores
@@ -44,12 +44,13 @@ const NUEVA_VISTA = 'nueva'
 const VISTAS: { value: VistaId; label: string; principal: VistaTabla; hijo?: VistaTabla }[] = [
   { value: 'zona-concesionario', label: 'Zona → Concesionario', principal: 'zona', hijo: 'concesionario' },
   { value: 'concesionario-sede', label: 'Concesionario → Sede', principal: 'concesionario', hijo: 'ubicacion' },
+  { value: 'concesionario-comercial', label: 'Concesionario → Comercial', principal: 'concesionario', hijo: 'comercial' },
   { value: 'zona', label: 'Solo zona', principal: 'zona' },
   { value: 'concesionario', label: 'Solo concesionario', principal: 'concesionario' },
   { value: 'sede', label: 'Solo sede', principal: 'ubicacion' },
   { value: 'modelo', label: 'Modelo (ranking)', principal: 'modelo' },
 ]
-const COLUMNA_PRINCIPAL: Record<VistaTabla, string> = { zona: 'Zona', concesionario: 'Concesionario', ubicacion: 'Sede', modelo: 'Modelo' }
+const COLUMNA_PRINCIPAL: Record<VistaTabla, string> = { zona: 'Zona', concesionario: 'Concesionario', ubicacion: 'Sede', modelo: 'Modelo', comercial: 'Comercial' }
 // Nombres cortos de fase para cabeceras de tabla (sin el "N. " del FaseLabel completo).
 const FASE_LABEL_CORTO: Record<Fase, string> = Object.fromEntries(
   FASES_ACTIVAS.map((f) => [f, FaseLabel[f].replace(/^\d+\.\s*/, '')]),
@@ -144,8 +145,11 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
   const [editandoVista, setEditandoVista] = useState<string | null>(null)
   const personal = useMemo(() => personales.find((v) => v.id === vista), [personales, vista])
   const vistaDef = personal ?? VISTAS.find((v) => v.value === vista) ?? VISTAS[0]
-  const agruparPor = vistaDef.principal
-  const luegoPor = vistaDef.hijo
+  // Con el filtro Comercial puesto, la tabla se desglosa sola por comercial dentro de cada
+  // concesionario, para ver cuánto lleva cada persona (p. ej. las dos de "Sin concesionario").
+  const porComercial = comercialFiltroTabla.length > 0 && vista !== 'modelo'
+  const agruparPor: VistaTabla = porComercial ? 'concesionario' : vistaDef.principal
+  const luegoPor: VistaTabla | undefined = porComercial ? 'comercial' : vistaDef.hijo
   const fasesTabla = personal ? personal.fases : FASES_ACTIVAS
   const conPerdidos = personal ? personal.perdidos : true
   const opcionesVista = [
@@ -294,6 +298,7 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
   const valoresDeDimension = (l: Lead, dim: VistaTabla): string[] => {
     if (dim === 'concesionario') return [nombreConc.get(l._fl_concesionario_value) ?? 'Sin concesionario']
     if (dim === 'ubicacion') return [nombreUbic.get(l._fl_ubicacion_value) ?? 'Sin sede']
+    if (dim === 'comercial') return [l.fl_comercialresponsable || 'Sin comercial']
     if (dim === 'zona') {
       const zonaId = ubicacionPorId.get(l._fl_ubicacion_value)?._fl_zona_value
       return [zonaId ? (nombreZona.get(zonaId) ?? 'Sin zona') : 'Sin zona']
@@ -584,6 +589,8 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
           ) : gruposAnidados.length === 0 ? (
             <p className="inicio-vacio">No hay oportunidades que coincidan con el periodo y los filtros elegidos.</p>
           ) : (
+            <>
+            {porComercial && <p className="tabla-grupos-nota">Con el filtro Comercial, la tabla se desglosa por comercial dentro de cada concesionario.</p>}
             <div className="table-wrap">
               <table className="data-table tabla-grupos">
                 <thead>
@@ -605,6 +612,7 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
       ) : (

@@ -102,7 +102,7 @@ export function Usuarios() {
         </div>
       )}
 
-      <div className="usuarios-layout">
+      <div className={`usuarios-layout${abierto ? ' is-editando' : ''}`}>
         <aside className="usuarios-lista">
           <div className="usuarios-lista-barra">
             <Buscador value={busqueda} onChange={setBusqueda} placeholder="Buscar usuario o sede…" />
@@ -133,6 +133,11 @@ export function Usuarios() {
         </aside>
 
         <section className="usuarios-editor">
+          {abierto && (
+            <button type="button" className="btn-link usuarios-volver" onClick={() => setAbierto(null)}>
+              <Icon name="chevronLeft" size={14} /> Volver a la lista
+            </button>
+          )}
           {abierto ? (
             <EditorUsuario
               // Al cambiar de usuario se empieza de cero.

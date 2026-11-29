@@ -42,6 +42,10 @@ export type ColKey =
   | 'descuento'
   | 'oferta'
 
+/** En móvil cada fila de la tabla es una tarjeta: qué columnas hacen de título, de dato
+ *  auxiliar (arriba a la derecha) y de estado. El resto van como «etiqueta: valor». */
+export const ROL_TARJETA: Partial<Record<ColKey, 'titulo' | 'aux' | 'estado'>> = { empresa: 'titulo', numero: 'aux', fase: 'estado' }
+
 export interface ColumnDef {
   key: ColKey
   label: string

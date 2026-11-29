@@ -55,6 +55,13 @@ export function AppShell() {
 
   return (
     <div className={`shell ${sidebarHidden ? 'is-sidebar-hidden' : ''}`}>
+      {/* Solo en móvil y tableta: barra fija con la marca; el botón de menú y la campanita van encima. */}
+      <header className="shell-barra-movil" aria-hidden="true">
+        <img src={ebroLogo} alt="" className="shell-barra-movil-logo" />
+        <span className="shell-barra-movil-divisor" />
+        <span className="shell-barra-movil-nombre">Business</span>
+      </header>
+
       {muestraCampanita && (
         <div className="shell-topbar">
           <Campanita />

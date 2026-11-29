@@ -375,7 +375,7 @@ export function Configuracion() {
     const expandido = expandidos.has(fila.id)
     return (
       <tr key={fila.id} className={fila.tipo === 'general' ? 'config-fila-general' : opts?.indentado ? 'config-fila-sede' : undefined}>
-        <td className="cell-strong">
+        <td className="cell-strong" data-rol="titulo">
           {opts?.conExpandir && (
             <button type="button" className="config-expandir" onClick={() => toggleExpandir(fila.id)} aria-label={expandido ? 'Ocultar sedes' : 'Ver sedes'}>
               <Icon name="chevronRight" size={13} className={expandido ? 'is-abierto' : undefined} />
@@ -383,7 +383,7 @@ export function Configuracion() {
           )}
           {fila.tipo === 'general' && <Icon name="target" size={14} />} {fila.nombre}
         </td>
-        <td>
+        <td data-etiqueta="Zona">
           {fila.tipo === 'general' ? (
             <span className="flow-meta">Toda la red</span>
           ) : fila.zonas.length > 0 ? (
@@ -392,7 +392,7 @@ export function Configuracion() {
             <span className="flow-meta">—</span>
           )}
         </td>
-        <td>
+        <td data-etiqueta="Comerciales">
           {fila.comerciales.length === 0 ? (
             <span className="flow-meta">Sin asignar</span>
           ) : (
@@ -402,7 +402,7 @@ export function Configuracion() {
             </span>
           )}
         </td>
-        <td>
+        <td data-etiqueta="Objetivo / mes">
           {fila.tipo === 'concesionario' ? (
             <div className="config-input-wrap">
               <strong>{fila.valorActual ?? 0}</strong>
@@ -428,8 +428,8 @@ export function Configuracion() {
             </>
           )}
         </td>
-        <td className="flow-meta">{fila.tipo === 'concesionario' ? (fila.valorActual != null ? `${fila.valorActual * 3} · ${fila.valorActual * 12}` : '—') : valido ? `${n * 3} · ${n * 12}` : '—'}</td>
-        <td>
+        <td className="flow-meta" data-etiqueta="Trimestre · Año">{fila.tipo === 'concesionario' ? (fila.valorActual != null ? `${fila.valorActual * 3} · ${fila.valorActual * 12}` : '—') : valido ? `${n * 3} · ${n * 12}` : '—'}</td>
+        <td data-rol="accion">
           {guardando.has(fila.id) ? (
             <span className="flow-meta">Guardando…</span>
           ) : guardado.has(fila.id) ? (
@@ -553,7 +553,7 @@ export function Configuracion() {
       </div>
 
       <div className="table-wrap">
-        <table className="data-table config-tabla">
+        <table className="data-table config-tabla tabla-tarjetas">
           <thead>
             <tr>
               <th>Concesionario</th>

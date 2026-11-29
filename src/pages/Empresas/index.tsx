@@ -205,7 +205,7 @@ export function Empresas() {
 
       {!cargando && filtradas.length > 0 && (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table tabla-tarjetas">
             <thead>
               <tr>
                 <th>Empresa</th>
@@ -235,11 +235,11 @@ export function Empresas() {
                 const numeroEnCurso = numeroOportunidadAbierta(f.empresa)
                 return (
                   <tr key={f.empresa.fl_empresaid} className="row-clickable" onClick={() => navigate(`/empresa/${f.empresa.fl_empresaid}`)}>
-                    <td className="cell-strong">{f.empresa.fl_razonsocial}</td>
-                    <td>{f.empresa.fl_cif}</td>
-                    {conConcesionario && <td>{nombreConcesionario.get(f.empresa._fl_concesionario_value) ?? '—'}</td>}
+                    <td className="cell-strong" data-rol="titulo">{f.empresa.fl_razonsocial}</td>
+                    <td data-rol="aux">{f.empresa.fl_cif}</td>
+                    {conConcesionario && <td data-etiqueta="Concesionario">{nombreConcesionario.get(f.empresa._fl_concesionario_value) ?? '—'}</td>}
                     {vistaRed && (
-                      <td>
+                      <td data-etiqueta="Duplicada">
                         {(() => {
                           const otros = otrosConcesionariosPorEmpresa.get(f.empresa.fl_empresaid)
                           return otros?.length ? (
@@ -252,8 +252,8 @@ export function Empresas() {
                         })()}
                       </td>
                     )}
-                    <td>{EstadoEmpresaLabel[f.empresa.fl_estado ?? EstadoEmpresa.ClientePotencial]}</td>
-                    <td>
+                    <td data-etiqueta="Estado">{EstadoEmpresaLabel[f.empresa.fl_estado ?? EstadoEmpresa.ClientePotencial]}</td>
+                    <td data-etiqueta="Oportunidad en curso">
                       {f.enCurso ? (
                         <span className="celda-en-curso">
                           <FaseDot fase={f.enCurso.fl_faseactual} size={8} />
@@ -270,9 +270,9 @@ export function Empresas() {
                         <span className="celda-vacia">—</span>
                       )}
                     </td>
-                    <td>{f.oportunidades.length}</td>
-                    <td>{f.ventas}</td>
-                    <td>{f.ultimaOportunidad ? f.ultimaOportunidad.toLocaleDateString('es-ES') : '—'}</td>
+                    <td data-etiqueta="Oportunidades">{f.oportunidades.length}</td>
+                    <td data-etiqueta="Ventas">{f.ventas}</td>
+                    <td data-etiqueta="Última oportunidad">{f.ultimaOportunidad ? f.ultimaOportunidad.toLocaleDateString('es-ES') : '—'}</td>
                   </tr>
                 )
               })}

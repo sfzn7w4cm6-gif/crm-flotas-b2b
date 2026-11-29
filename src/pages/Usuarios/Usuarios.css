@@ -108,6 +108,10 @@
   padding: 18px 20px;
   min-width: 0;
 }
+/* Solo en móvil: volver de la ficha del usuario a la lista (ver styles/movil.css). */
+.usuarios-volver {
+  display: none;
+}
 .usuarios-vacio {
   margin: 0;
   color: var(--color-text-muted);

@@ -229,6 +229,7 @@ src/
   components/                AppShell (barra lateral), Campanita, filtros, gráficos SVG, tareas, notas
   pages/                     una carpeta por pantalla (ver sección 12)
   styles/common.css          variables de color y tipografía
+  styles/movil.css           adaptación a móvil y tableta de todas las pantallas (ver sección 16)
   generated/                 código generado por pac (no se usa directamente; no editar)
 .power/schemas/              esquemas generados por pac (dataSourcesInfo.ts SÍ se usa)
 demo/                        sustitutos de @microsoft/power-apps para "npm run demo"
@@ -617,6 +618,23 @@ comprueba que no aparecen datos de demo.
 - **Tema claro fijo** (29/11/2026): la app no sigue el modo oscuro del dispositivo ni del
   navegador. No hay bloque `prefers-color-scheme: dark`; `index.css` e `index.html` declaran
   `color-scheme: only light`. Todos los usuarios ven la misma interfaz.
+- **Móvil y tableta** (29/11/2026): toda la adaptación está en `src/styles/movil.css`, que se
+  importa la última en `main.tsx` y solo contiene reglas dentro de consultas de ancho; por
+  encima de 1000 px no aplica nada, así que la vista de ordenador no depende de ella.
+  - Hasta 900 px: barra superior fija con la marca (`.shell-barra-movil` en `AppShell.tsx`) y
+    menú lateral deslizante.
+  - Hasta 700 px: las tablas con la clase `tabla-tarjetas` se pintan como tarjetas (cada `td`
+    lleva `data-etiqueta` con el nombre de la columna y, si procede, `data-rol` = `titulo`,
+    `aux`, `estado` o `accion`); los desplegables (filtros, columnas, periodo, fase, campanita)
+    y los diálogos son hojas inferiores; los filtros van en una fila que se desliza; Usuarios y
+    accesos muestra o la lista o la ficha; «Oportunidades por fase» pasa a barras horizontales.
+  - Los campos de formulario van a 16 px en móvil: por debajo, el iPhone amplía la pantalla al
+    tocarlos.
+  - **Al añadir una pantalla o una tabla nueva**: si es una lista, ponle `tabla-tarjetas` y los
+    `data-etiqueta`; si no, comprueba que no se sale del ancho a 390 px. No pongas anchos fijos
+    ni `min-width` grandes fuera de un contenedor con desplazamiento.
+  - En el pipeline, arrastrar tarjetas no funciona con el dedo en todos los móviles: en móvil la
+    fase se cambia desde la ficha («Cambiar fase»).
 - Textos formales y en español de España.
 
 ## 17. Pendientes conocidos (11/11/2026)

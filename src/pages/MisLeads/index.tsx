@@ -18,7 +18,7 @@ import { CambioFaseDialog } from '../DetalleLead/CambioFaseDialog'
 import { ConfigTarjetas, VistaPipeline } from './VistaPipeline'
 import { guardarCamposTarjeta, leerCamposTarjeta, type CampoTarjeta } from './camposTarjeta'
 import { fasesDeUrl, OPCIONES_FASE } from './opcionesFase'
-import { COLUMNAS as TODAS, type ColKey, type CtxColumnas } from './columnasLeads'
+import { COLUMNAS as TODAS, ROL_TARJETA, type ColKey, type CtxColumnas } from './columnasLeads'
 import './MisLeads.css'
 
 type Vista = 'tabla' | 'pipeline'
@@ -256,7 +256,7 @@ export function MisLeads() {
         <h1>Mis oportunidades</h1>
         <Link to="/nuevo-lead" className="btn-primary">
           <Icon name="add" size={16} />
-          Nuevo lead
+          Nueva oportunidad
         </Link>
       </div>
 
@@ -381,7 +381,7 @@ export function MisLeads() {
 
       {!cargando && ordenados.length > 0 && vista === 'tabla' && (
         <TablaDesplazable>
-          <table className="data-table">
+          <table className="data-table tabla-tarjetas">
             <thead>
               <tr>
                 {columnasOrdenadas.map((col) => (
@@ -424,7 +424,7 @@ export function MisLeads() {
               {ordenados.map((l) => (
                 <tr key={l.fl_leadid} className={`row-clickable${descuentoPendiente(l) ? ' is-pendiente-descuento' : ''}`} onClick={() => (window.location.hash = `#/lead/${l.fl_leadid}`)}>
                   {columnasOrdenadas.map((col, i) => (
-                    <td key={col.key} className={i === 0 ? 'cell-strong' : undefined}>
+                    <td key={col.key} className={i === 0 ? 'cell-strong' : undefined} data-etiqueta={col.label} data-rol={ROL_TARJETA[col.key]}>
                       {col.render(l, ctx)}
                     </td>
                   ))}

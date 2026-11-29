@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { FASE_COLORS } from '../StatusBadge'
 import { FASES_ACTIVAS, FaseLabel } from '../../lib/types'
@@ -26,7 +27,7 @@ export function FaseColumnas({ leads, destino }: { leads: Lead[]; /** Ruta de la
           <>
             <span className="fase-columnas-valor">{d.leads}</span>
             <span className="fase-columnas-pista">
-              <span className="fase-columnas-barra" style={{ height: d.leads ? `${Math.max(4, (d.leads / max) * 100)}%` : 0 }} />
+              <span className="fase-columnas-barra" style={{ height: d.leads ? `${Math.max(4, (d.leads / max) * 100)}%` : 0, '--fase-pct': d.leads ? `${Math.max(4, (d.leads / max) * 100)}%` : '0%' } as CSSProperties} />
             </span>
             <span className="fase-columnas-nombre">
               <span className="fase-columnas-punto" style={{ background: FASE_COLORS[d.fase as Fase].dot }} />

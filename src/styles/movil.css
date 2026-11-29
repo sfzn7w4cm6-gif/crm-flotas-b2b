@@ -1,0 +1,1070 @@
+/* Adaptación a móvil y tableta de TODA la aplicación.
+
+   Se importa la última (main.tsx) y todo va dentro de consultas de ancho, así que la vista de
+   ordenador no cambia: por encima de 900 px esta hoja no aplica ninguna regla.
+
+   - Hasta 900 px (tableta y móvil): barra superior fija y menú lateral deslizante.
+   - Hasta 700 px (móvil): tablas como tarjetas, diálogos y desplegables como hojas inferiores,
+     botones y campos con tamaño cómodo para el dedo. */
+
+.shell-barra-movil {
+  display: none;
+}
+
+/* ================================================================ tableta y móvil */
+
+@media (max-width: 900px) {
+  .shell {
+    --sidebar-width: min(292px, 84vw);
+    --barra-movil: 56px;
+  }
+
+  /* Barra superior */
+  .shell-barra-movil {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    height: var(--barra-movil);
+    padding: 0 60px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .shell-barra-movil-logo {
+    height: 40px;
+    width: auto;
+    display: block;
+    margin: -12px 0;
+  }
+  .shell-barra-movil-divisor {
+    width: 1px;
+    height: 15px;
+    background: var(--color-border);
+  }
+  .shell-barra-movil-nombre {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    color: var(--color-text);
+  }
+  .shell-menu-btn {
+    top: 8px;
+    left: 10px;
+    z-index: 21;
+    width: 40px;
+    height: 40px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+  .shell-menu-btn:active {
+    background: var(--color-surface-alt);
+  }
+  .shell-topbar {
+    top: 9px;
+    right: 12px;
+    z-index: 21;
+  }
+  .campanita-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Menú deslizante: sin sombra mientras está escondido (se colaba por el borde izquierdo). */
+  .shell-sidebar {
+    box-shadow: none;
+    transition: transform 0.22s ease;
+  }
+  .shell-sidebar.is-open {
+    box-shadow: var(--shadow-lg);
+  }
+  .shell-scrim {
+    z-index: 30;
+  }
+  .shell-brand {
+    padding: 22px 20px 18px;
+  }
+  .shell-navlist {
+    padding: 6px 12px;
+  }
+  .shell-navlink {
+    gap: 12px;
+    padding: 12px 12px;
+    font-size: 15px;
+    margin-bottom: 3px;
+  }
+  .shell-navlink svg {
+    width: 19px;
+    height: 19px;
+  }
+  .shell-navlink.is-active::before {
+    left: -12px;
+    top: 10px;
+    bottom: 10px;
+  }
+  .shell-footer {
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .shell-viewas,
+  .shell-viewas select {
+    font-size: 13px;
+  }
+  .shell-viewas select {
+    max-width: 170px;
+    padding: 8px 10px;
+  }
+
+  .shell-main {
+    padding: calc(var(--barra-movil) + 22px) 24px calc(40px + env(safe-area-inset-bottom));
+  }
+
+  .usuarios-lista-barra .buscador {
+    max-width: none;
+  }
+
+  /* Gráficos del análisis: una columna, sin anchos mínimos que se salgan. */
+  .chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* La ficha en una columna (desde 1000 px): que las tablas anchas de dentro se desplacen por
+   dentro en lugar de ensanchar toda la página. */
+@media (max-width: 1000px) {
+  .detalle-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detalle-datos,
+  .detalle-actividad {
+    min-width: 0;
+  }
+  .detalle-actividad {
+    position: static;
+  }
+}
+
+/* ================================================================ móvil */
+
+@media (max-width: 700px) {
+  .shell-main {
+    padding: calc(var(--barra-movil) + 18px) 16px calc(36px + env(safe-area-inset-bottom));
+  }
+
+  /* Los campos por debajo de 16 px hacen que el iPhone amplíe la pantalla al tocarlos. */
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* ---------------------------------------------------------------- cabeceras y botones */
+
+  .page-header {
+    margin-bottom: 18px;
+  }
+  .page-header h1 {
+    font-size: 22px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .btn-primary,
+  .btn-secondary {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14.5px;
+  }
+  .btn-secondary.btn-compacto {
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 13.5px;
+  }
+  .btn-mini {
+    height: 38px;
+    padding: 0 13px;
+    font-size: 13.5px;
+  }
+  .btn-mini.is-icono {
+    width: 38px;
+  }
+  .btn-link {
+    font-size: 13.5px;
+    padding: 8px 6px;
+  }
+
+  /* ---------------------------------------------------------------- buscador y filtros */
+
+  .lista-barra {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  /* Buscador a todo el ancho y, debajo, los filtros en una sola fila que se desliza con el
+     dedo (los desplegables son hojas fijas, así que el recorte de la fila no les afecta). */
+  .lista-filtros {
+    display: block;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lista-filtros::-webkit-scrollbar {
+    display: none;
+  }
+  .lista-filtros > * {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-right: 8px;
+    white-space: nowrap;
+  }
+  .lista-filtros > *:last-child {
+    margin-right: 0;
+  }
+  .lista-filtros > .buscador {
+    display: flex;
+    position: sticky;
+    left: 0;
+    width: calc(100vw - 32px);
+    margin: 0 0 10px;
+  }
+  .buscador {
+    max-width: none;
+    height: 44px;
+    padding: 0 12px 0 14px;
+    border-radius: 12px;
+  }
+  .search-box {
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .filtro-chip {
+    height: 38px;
+    padding: 0 12px 0 14px;
+    font-size: 13.5px;
+    max-width: 78vw;
+  }
+  .lista-limpiar {
+    font-size: 13.5px;
+    padding: 8px 6px;
+  }
+  .lista-cuenta {
+    flex: 1 1 auto;
+    font-size: 13px;
+  }
+  /* Recuento y Tabla/Pipeline en una línea; debajo, los botones repartidos a partes iguales. */
+  .lista-acciones > .btn-mini,
+  .lista-acciones > .view-editor {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .lista-acciones > .view-editor > .btn-mini,
+  .lista-acciones > .view-editor > .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+  .lista-acciones:has(> .vista-toggle)::before {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+    margin-top: -8px;
+  }
+  .lista-acciones:has(> .vista-toggle) > .btn-mini,
+  .lista-acciones:has(> .vista-toggle) > .view-editor {
+    order: 2;
+  }
+  .vista-toggle {
+    height: 38px;
+  }
+  .vista-toggle button {
+    padding: 0 13px;
+    font-size: 13.5px;
+  }
+  .view-editor {
+    margin-left: 0;
+  }
+  .table-hint {
+    display: none;
+  }
+
+  /* Desplegables (filtros, columnas, periodo, fase, avisos): hoja inferior en vez de un
+     panel flotante que se sale de la pantalla. */
+  .filtro-panel,
+  .view-editor-panel,
+  .periodo-pop,
+  .campanita-pop,
+  .fase-select-panel {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: min(72svh, 560px);
+    overflow-y: auto;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    border: none;
+    border-top: 1px solid var(--color-border);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 40px rgba(29, 29, 27, 0.18), 0 0 0 100vmax rgba(29, 29, 27, 0.32);
+  }
+  .campanita-pop {
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
+  /* El selector de fase se coloca con estilos en línea (calculados para ordenador). */
+  .fase-select-panel {
+    top: auto !important;
+    left: 0 !important;
+    min-width: 0 !important;
+    max-height: min(72svh, 560px) !important;
+    z-index: 80;
+  }
+  .fase-select-item {
+    padding: 13px 12px;
+    font-size: 15px;
+  }
+  .view-editor-backdrop {
+    z-index: 69;
+  }
+  .filtro-buscar {
+    height: 42px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+  }
+  .filtro-opciones {
+    max-height: none;
+  }
+  .filtro-opcion {
+    padding: 12px 10px;
+    font-size: 15px;
+  }
+  .filtro-opcion input {
+    width: 18px;
+    height: 18px;
+  }
+  .filtro-limpiar {
+    padding: 14px 10px;
+    font-size: 14px;
+  }
+  .view-editor-item {
+    padding: 11px 8px;
+    font-size: 15px;
+  }
+  .view-editor-item input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+  }
+  .periodo-rejilla button,
+  .periodo-modos button {
+    padding: 11px 0;
+    font-size: 14px;
+  }
+  .periodo-anio-nav {
+    font-size: 15px;
+  }
+  .periodo-anio-nav button {
+    width: 38px;
+    height: 38px;
+  }
+  .periodo-reset {
+    font-size: 14px;
+    padding: 8px 0;
+  }
+
+  /* ---------------------------------------------------------------- tablas como tarjetas */
+
+  .table-wrap:has(> .tabla-tarjetas) {
+    overflow: visible;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .tabla-desplazable:has(.tabla-tarjetas) .tabla-desplazable-borde {
+    display: none;
+  }
+  .data-table.tabla-tarjetas {
+    display: block;
+    min-width: 0;
+    font-size: 13.5px;
+  }
+  .tabla-tarjetas thead {
+    display: none;
+  }
+  .tabla-tarjetas tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tabla-tarjetas tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+  .tabla-tarjetas tbody tr:active {
+    background: var(--color-surface-alt);
+  }
+  .tabla-tarjetas tbody td {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-weight: 400;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .tabla-tarjetas tbody td::before {
+    content: attr(data-etiqueta);
+    flex-shrink: 0;
+    max-width: 46%;
+    color: var(--color-text-muted);
+    text-align: left;
+    overflow-wrap: normal;
+  }
+  .tabla-tarjetas tbody td:empty,
+  .tabla-tarjetas tbody td:has(> .celda-descuento:empty),
+  .tabla-tarjetas tbody td:has(> .celda-vacia:only-child) {
+    display: none;
+  }
+  .tabla-tarjetas tbody td[data-rol='accion'] {
+    justify-content: flex-end;
+  }
+  .tabla-tarjetas tbody td[data-rol='accion'] .btn-mini {
+    width: 100%;
+    justify-content: center;
+    margin-top: 4px;
+  }
+
+  /* Configuración: una tarjeta por fila; las sedes de un concesionario van sangradas. */
+  .config-tabla.tabla-tarjetas tbody td {
+    align-items: center;
+  }
+  .config-tabla.tabla-tarjetas tbody td[data-rol='titulo'] {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .config-tabla.tabla-tarjetas tr.config-fila-general,
+  .config-tabla.tabla-tarjetas tr.config-fila-sede {
+    background: var(--color-surface-alt);
+  }
+  .config-tabla.tabla-tarjetas tr.config-fila-sede {
+    margin-left: 18px;
+    box-shadow: none;
+  }
+  .config-tabla.tabla-tarjetas tr.config-fila-sede td:first-child {
+    padding-left: 0;
+    color: var(--color-text);
+  }
+  .config-expandir {
+    width: 32px;
+    height: 32px;
+    margin: -4px 0 -4px -8px;
+  }
+  .config-input-wrap {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .config-input {
+    width: 84px;
+    height: 40px;
+  }
+  .config-hereda {
+    text-align: right;
+  }
+  .config-tabla.tabla-tarjetas td[data-etiqueta='Objetivo / mes'] {
+    flex-wrap: wrap;
+  }
+  .config-subtitulo {
+    margin-top: 0;
+    font-size: 13.5px;
+  }
+  .config-excel-acciones {
+    width: 100%;
+  }
+  .config-excel-acciones > * {
+    flex: 1;
+    justify-content: center;
+  }
+  .config-revision-fondo {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .config-revision {
+    max-width: none;
+    max-height: 92svh;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+  }
+
+  /* Usuarios y accesos: o la lista o la ficha del usuario, no las dos apiladas. */
+  .usuarios-layout.is-editando .usuarios-lista {
+    display: none;
+  }
+  .usuarios-layout:not(.is-editando) .usuarios-editor {
+    display: none;
+  }
+  .usuarios-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: -4px 0 10px -6px;
+    color: var(--color-text-muted);
+  }
+  .usuarios-lista ul {
+    max-height: none;
+    padding: 6px;
+  }
+  .usuarios-lista-barra {
+    padding: 12px;
+  }
+  .usuarios-fila {
+    padding: 13px 12px;
+  }
+  .usuarios-fila-nombre {
+    font-size: 15px;
+  }
+  .usuarios-fila-meta {
+    font-size: 13px;
+  }
+  .usuarios-editor {
+    padding: 18px 16px;
+  }
+  .btn-compacto {
+    height: 44px;
+    font-size: 14px;
+  }
+  .tabla-tarjetas tbody td[data-rol]::before {
+    content: none;
+  }
+  .tabla-tarjetas tbody td[data-rol='titulo'] {
+    order: -3;
+    grid-column: 1;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .tabla-tarjetas tbody td[data-rol='aux'] {
+    order: -2;
+    grid-column: 2;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .tabla-tarjetas tbody td[data-rol='estado'] {
+    order: -1;
+    justify-content: flex-start;
+    margin-bottom: 4px;
+  }
+  /* Sin la columna de título visible, el dato auxiliar pasa a la izquierda. */
+  .tabla-tarjetas tbody tr:not(:has(td[data-rol='titulo'])) td[data-rol='aux'] {
+    grid-column: 1;
+    justify-content: flex-start;
+  }
+  .tabla-tarjetas tbody tr.is-pendiente-descuento {
+    background: var(--color-naranja-bg);
+    border-color: transparent;
+    box-shadow: inset 3px 0 0 var(--color-naranja);
+  }
+  .tabla-tarjetas .link-empresa {
+    text-align: inherit;
+  }
+  .tabla-tarjetas .celda-en-curso {
+    white-space: normal;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  /* Tablas que siguen siendo tablas (agrupadas, configuración): más compactas. */
+  .data-table th,
+  .data-table td {
+    padding: 10px 12px;
+  }
+  .empty-state {
+    padding: 36px 18px;
+  }
+
+  /* ---------------------------------------------------------------- pipeline */
+
+  .pipeline {
+    gap: 12px;
+    margin: 0 -16px;
+    padding: 0 16px 10px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 16px;
+    scrollbar-width: none;
+  }
+  .pipeline::-webkit-scrollbar {
+    display: none;
+  }
+  .pipeline-col {
+    flex: 0 0 min(82vw, 320px);
+    scroll-snap-align: start;
+  }
+  .pipeline-col-nombre {
+    font-size: 14.5px;
+  }
+  .pipeline-tarjetas {
+    max-height: none;
+    gap: 10px;
+    padding: 12px 2px 6px;
+  }
+  .pipeline-tarjeta {
+    padding: 13px 14px;
+    border-radius: 12px;
+  }
+  .pipeline-empresa {
+    font-size: 15px;
+  }
+  .pipeline-numero {
+    font-size: 11.5px;
+  }
+  .pipeline-meta,
+  .pipeline-pie {
+    font-size: 13px;
+  }
+
+  /* ---------------------------------------------------------------- inicio */
+
+  .inicio {
+    gap: 18px;
+  }
+  .inicio-cabecera {
+    gap: 14px;
+  }
+  .inicio-saludo {
+    font-size: 26px;
+  }
+  .inicio-acciones {
+    width: 100%;
+  }
+  .inicio-acciones .periodo-filtro {
+    flex: 1;
+    min-width: 0;
+  }
+  .inicio-acciones .inicio-nuevo {
+    flex-shrink: 0;
+    padding-left: 14px;
+    padding-right: 16px;
+  }
+  .inicio-acciones .periodo-btn-texto {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .periodo-btn-texto {
+    height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .inicio-nuevo {
+    white-space: nowrap;
+  }
+
+  /* Cifras del periodo: de dos en dos. */
+  .inicio-resumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inicio-metrica {
+    padding: 16px 16px 18px;
+    gap: 5px;
+  }
+  .inicio-metrica + .inicio-metrica {
+    border-top: none;
+    border-left: 1px solid var(--color-border);
+  }
+  .inicio-metrica:nth-child(odd) {
+    border-left: none;
+  }
+  .inicio-metrica:nth-child(n + 3) {
+    border-top: 1px solid var(--color-border);
+  }
+  .inicio-metrica-titulo {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .inicio-metrica-valor {
+    font-size: 30px;
+  }
+  .inicio-metrica-meta {
+    font-size: 17px;
+  }
+  .inicio-metrica-nota {
+    font-size: 11.5px;
+  }
+  .inicio-bloque {
+    padding: 18px 16px;
+  }
+  .inicio-bloque-cabecera h2 {
+    font-size: 16px;
+  }
+  .inicio-bloque-cabecera {
+    flex-wrap: nowrap;
+  }
+  .inicio-bloque-cabecera .inicio-bloque-nota {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .inicio-bloque-cabecera .inicio-icono-btn {
+    flex-shrink: 0;
+  }
+  .inicio-icono-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .venta-fila {
+    gap: 12px;
+    padding: 14px 0;
+  }
+  .venta-empresa {
+    font-size: 14.5px;
+  }
+  .venta-importe {
+    font-size: 13.5px;
+    color: var(--color-text-muted);
+  }
+  .inicio-ver-mas {
+    padding: 10px 0 2px;
+    font-size: 14px;
+  }
+
+  /* Oportunidades por fase: barras horizontales, con el nombre completo de cada fase. */
+  .fase-columnas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    row-gap: 0;
+    padding-top: 4px;
+  }
+  .fase-columnas-col {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr) 26px 60px;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 2px;
+    border-radius: 8px;
+  }
+  .fase-columnas-nombre {
+    order: 1;
+    font-size: 13.5px;
+  }
+  .fase-columnas-pista {
+    order: 2;
+    max-width: none;
+    height: 8px;
+    align-items: stretch;
+    border-bottom: none;
+    border-radius: 999px;
+    background: var(--color-surface-alt);
+    overflow: hidden;
+  }
+  .fase-columnas-barra {
+    width: var(--fase-pct, 0%);
+    height: 100% !important;
+    border-radius: 999px;
+  }
+  .fase-columnas-valor {
+    order: 3;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: right;
+  }
+  .fase-columnas-veh {
+    order: 4;
+    font-size: 12px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .fase-columnas-tip {
+    display: none;
+  }
+  .fase-columnas:hover .fase-columnas-barra {
+    opacity: 1;
+  }
+
+  /* Tabla agrupada del inicio de ventas: controles apilados. */
+  .tabla-grupos-controles {
+    gap: 10px;
+  }
+  .tabla-grupos-control {
+    font-size: 13.5px;
+  }
+  .tabla-grupos-control .filter-select {
+    height: 38px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .indicador {
+    padding: 14px 10px 14px 0;
+  }
+  .analisis-titulo {
+    margin-top: 6px;
+  }
+  .chart-card {
+    padding: 18px 16px;
+  }
+  .chart-card-title-row {
+    flex-wrap: wrap;
+  }
+  .barchart-row {
+    grid-template-columns: minmax(0, 104px) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .table-twin-actions {
+    flex-wrap: wrap;
+    gap: 6px 18px;
+  }
+  .table-twin-toggle {
+    font-size: 13.5px;
+    padding: 8px 0;
+  }
+  .kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* ---------------------------------------------------------------- tareas */
+
+  .tarea-fila {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 12px;
+    padding: 14px 0;
+  }
+  .tarea-icono {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .tarea-cuerpo {
+    grid-column: 2;
+    gap: 3px;
+  }
+  .tarea-titulo {
+    font-size: 14.5px;
+  }
+  .tarea-meta {
+    font-size: 12.5px;
+  }
+  .tarea-empresa {
+    max-width: 100%;
+  }
+  .tarea-ir {
+    grid-column: 3;
+    grid-row: 1;
+    width: 34px;
+    height: 34px;
+    margin: 0 -6px 0 0;
+  }
+  .tarea-estado {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-self: start;
+    height: 36px;
+    padding: 0 30px 0 12px;
+    border-radius: 9px;
+    font-size: 14px !important;
+  }
+  .tarea-lista.is-desplazable {
+    max-height: none;
+    overflow: visible;
+    margin-right: 0;
+    padding-right: 0;
+  }
+
+  /* ---------------------------------------------------------------- diálogos */
+
+  .table-modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .table-modal,
+  .table-modal.vista-dialogo,
+  .table-modal.fase-dialog,
+  .table-modal.calendario-modal {
+    width: 100%;
+    max-width: none;
+    max-height: 94svh;
+    border-radius: 20px 20px 0 0;
+  }
+  .table-modal-header {
+    padding: 16px 16px 14px;
+    gap: 10px;
+  }
+  .table-modal-header h2 {
+    font-size: 16.5px;
+  }
+  .table-modal-close {
+    width: 38px;
+    height: 38px;
+  }
+  .table-modal-body {
+    padding: 12px 16px 20px;
+  }
+  .table-modal-body .data-table th,
+  .table-modal-body .data-table td {
+    padding: 10px 12px;
+  }
+  .fase-dialog-footer,
+  .vista-dialogo-pie {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+  }
+  .fase-dialog-footer .btn-primary,
+  .fase-dialog-footer .btn-secondary {
+    flex: 1;
+  }
+  .vista-dialogo-columnas {
+    grid-template-columns: 1fr;
+  }
+  .calendario-nav h2 {
+    min-width: 0;
+    flex: 1;
+    font-size: 15px;
+  }
+  .calendario-flecha {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* ---------------------------------------------------------------- ficha de oportunidad y empresa */
+
+  .detalle-datos {
+    padding: 2px 16px;
+  }
+  .panel-actividad {
+    padding: 16px 16px 18px;
+  }
+  .detalle-seccion {
+    padding: 18px 16px;
+  }
+  .tabla-modelos {
+    font-size: 12.5px;
+  }
+  .tabla-modelos th,
+  .tabla-modelos th.num {
+    white-space: normal;
+    padding: 6px 6px;
+    vertical-align: bottom;
+  }
+  .tabla-modelos td {
+    padding: 8px 6px;
+  }
+  .tabla-modelos-input {
+    width: 68px;
+    padding: 8px 6px;
+  }
+  .bloque-datos-editar {
+    opacity: 1;
+    width: 38px;
+    height: 38px;
+  }
+  .bloque-datos-acciones {
+    flex-wrap: wrap;
+  }
+  .bloque-datos-acciones .btn-primary,
+  .bloque-datos-acciones .btn-secondary {
+    flex: 1;
+  }
+  .lineas-nueva select {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .lineas-nueva input {
+    flex: 1;
+  }
+  /* Cabecera de la ficha: cada dato en su línea, sin puntos separadores sueltos. */
+  .detalle-cabecera {
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .detalle-cabecera h1 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+  .detalle-cabecera-meta {
+    gap: 3px 14px;
+  }
+  .detalle-cabecera-meta > * + *::before {
+    content: none;
+  }
+  .detalle-fase-actions {
+    flex-wrap: wrap;
+  }
+
+  /* ---------------------------------------------------------------- alta de oportunidad */
+
+  .wizard-panel {
+    padding: 18px 16px;
+  }
+  .wizard-actions {
+    gap: 10px;
+  }
+  .wizard-actions .btn-primary,
+  .wizard-actions .btn-secondary {
+    flex: 1;
+  }
+  .prioridad-options {
+    grid-template-columns: 1fr;
+  }
+
+  /* ---------------------------------------------------------------- directorio (Info) */
+
+  .directorio-toggle {
+    padding: 16px 14px;
+    flex-wrap: wrap;
+  }
+  .directorio-nombre {
+    font-size: 15px;
+  }
+  .directorio-ubicaciones {
+    padding: 12px 14px 16px 16px;
+  }
+  .directorio-ubicacion-header {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    font-size: 14px;
+  }
+  .directorio-ubicacion-header .flow-meta {
+    margin-top: 0;
+  }
+  .directorio-usuarios li {
+    flex-wrap: wrap;
+    gap: 2px 7px;
+    font-size: 13.5px;
+    padding: 4px 0;
+  }
+  .directorio-usuarios .flow-meta {
+    flex-basis: 100%;
+    margin: 0 0 0 21px;
+    overflow-wrap: anywhere;
+  }
+}

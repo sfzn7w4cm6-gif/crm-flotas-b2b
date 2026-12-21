@@ -656,7 +656,13 @@ comprueba que no aparecen datos de demo.
 
 ## 18. Visibilidad por sede, importaciones e historial de cambios (20/12/2026)
 
-**Estado: publicado solo en DESARROLLO.** Antes de publicar esta versión en producción hay que
+**Estado: en PRODUCCIÓN desde el 21/12/2026** (scripts 35 a 39 ejecutados allí y app publicada).
+El histórico se cargó en producción ese día con `34-importar-historico.ps1 -SinComercial` (más
+`-TodoEnProceso` y `-ExcluirEmpresas` para dos casos concretos): importación IMP-1000 «Histórico», 47
+oportunidades sin comercial a nombre del equipo de su concesionario. Una empresa se dejó fuera
+porque su concesionario ya la tenía dada de alta en la app con una oportunidad en curso. Copias de
+antes de la carga en `Documentos\EbroBusiness-copias` del equipo de Ariadna (no van al repositorio).
+Para un entorno nuevo: antes de publicar esta versión hay que
 ejecutar allí `35-importaciones-cambios-y-equipos-de-sede.ps1`, después
 `36-numero-de-importacion.ps1`, `37-equipo-flotas.ps1`, `38-tamano-maximo-de-archivo.ps1` y
 `39-ventas-edita-oportunidades-de-equipo.ps1` (la app pide columnas y tablas nuevas; si se publica antes, fallan todas las
@@ -749,8 +755,7 @@ notas irían por el conector y los concesionarios no podrían usarlas (sección 
 
 ## 19. Equipo Flotas (21/12/2026)
 
-**Estado: solo en DESARROLLO** (va en la misma publicación que la sección 18; antes hay que
-ejecutar `37-equipo-flotas.ps1` en producción).
+**Estado: en PRODUCCIÓN desde el 21/12/2026** (misma publicación que la sección 18).
 
 "Sin concesionario" pasa a llamarse **"Equipo Flotas"** (la sede sigue siendo "Sin sede"). Es la
 gente de EBRO que contacta directamente con las empresas. La app lo reconoce por cualquiera de

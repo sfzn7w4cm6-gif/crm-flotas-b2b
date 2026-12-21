@@ -42,7 +42,7 @@
   Requiere el script 35 ejecutado en el entorno.
 
   Uso: .\34-importar-historico.ps1 -Excel "ruta.xlsx" [-SinComercial] [-ComercialSinConcesionario correo]
-                                   [-Simular] [-Informe "ruta.csv"] [-ComercialUnico correo] [-TodoEnProceso "EMPRESA A","EMPRESA B"]
+                                   [-Simular] [-Informe "ruta.csv"] [-ComercialUnico correo] [-TodoEnProceso "EMPRESA A","EMPRESA B"] [-ExcluirEmpresas "EMPRESA C"]
 #>
 param(
     [Parameter(Mandatory)][string]$Excel,
@@ -53,6 +53,8 @@ param(
     [string]$ComercialUnico,
     # Empresas cuyas filas se cargan todas como "En proceso" aunque el Excel diga otra cosa.
     [string[]]$TodoEnProceso = @(),
+    # Empresas que no se cargan (p. ej. porque ya tienen una oportunidad dada de alta en la app).
+    [string[]]$ExcluirEmpresas = @(),
     [int]$AnioPorDefecto = 2026,
     [string]$NombreImportacion = 'Histórico',
     [switch]$Simular,
@@ -203,6 +205,7 @@ foreach ($f in $filas) {
         else { $avisos.Add("Fila $($f.fila): dealer '$($f.dealer)' no existe en la app; NO se carga ($($f.empresa)).") }
         continue
     }
+    if ($ExcluirEmpresas | Where-Object { (ClaveEmpresa $_) -eq (ClaveEmpresa $f.empresa) }) { $avisos.Add("Fila $($f.fila): empresa excluida por indicacion; NO se carga ($($f.empresa) / $($f.dealer))."); continue }
     $e = Norm $f.estado
     if ($e -ne 'enproceso' -and $e -ne '' -and ($TodoEnProceso | Where-Object { (ClaveEmpresa $_) -eq (ClaveEmpresa $f.empresa) })) {
         $avisos.Add("Fila $($f.fila): estado '$($f.estado)' -> En proceso por indicacion ($($f.empresa))."); $e = 'enproceso'

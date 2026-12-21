@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useLlevaFlotas } from '../../context/useLlevaFlotas'
 import { Icon } from '../../components/Icon'
 import { FaseBadge } from '../../components/StatusBadge'
 import { NuevaTareaForm } from '../../components/tareas/Tareas'
@@ -78,6 +79,7 @@ export function DetalleLead() {
   const navigate = useNavigate()
   const { effectiveRol, usuario, isAdmin, viewAsRole, sedes } = useAuth()
   const esVentas = effectiveRol === RolApp.EquipoVentas
+  const llevaFlotas = useLlevaFlotas()
   const veComoVentas = esVentas || (isAdmin && viewAsRole === null)
   // Ventas puede corregir entera una oportunidad importada, pero solo si lo pide (botón de la cabecera).
   const [edicionCompleta, setEdicionCompleta] = useState(false)
@@ -195,6 +197,9 @@ export function DetalleLead() {
 
   // La gente de Equipo Flotas negocia directamente: pone también el descuento de marca.
   const editaDescuentoVentas = veComoVentas || (!soloLectura && flotas)
+  // Quien de ventas lleva Equipo Flotas pone los dos descuentos en todas las de ese equipo,
+  // también en las que gestiona otro comercial.
+  const editaDescuentoConcesionario = !soloLectura || (flotas && esVentas && llevaFlotas === true)
   const guardarLineas = async (cambios: CambioLinea[]) => {
     const nuevas = await guardarCambiosLineas(lead.fl_leadid, cambios, modelos, { borrarMarcaSiCambia: !editaDescuentoVentas })
     setLineas(nuevas)
@@ -352,7 +357,7 @@ export function DetalleLead() {
             lead={lead}
             lineas={lineas}
             modelos={modelos}
-            editaConcesionario={!soloLectura}
+            editaConcesionario={editaDescuentoConcesionario}
             editaVentas={editaDescuentoVentas}
             onGuardar={guardarDatos}
             onGuardarLineas={guardarLineas}
@@ -377,7 +382,7 @@ export function DetalleLead() {
             }
           />
           {enCierre && (
-            <CierreOperacion lineas={lineas} modelos={modelos} editaConcesionario={!soloLectura} editaVentas={editaDescuentoVentas} onGuardarLineas={guardarLineas} />
+            <CierreOperacion lineas={lineas} modelos={modelos} editaConcesionario={editaDescuentoConcesionario} editaVentas={editaDescuentoVentas} onGuardarLineas={guardarLineas} />
           )}
         </div>
 

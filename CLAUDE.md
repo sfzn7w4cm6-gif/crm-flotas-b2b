@@ -781,6 +781,8 @@ concesionario, de modo que los concesionarios y el resto de ventas no cambian.
 - **Aviso de descuento de marca pendiente** (campanita y aviso de Inicio): no se muestra a quien
   de ventas lleva Equipo Flotas (`sinAvisoDescuento`); es cosa del equipo de ventas de la red.
   El resto de avisos sí los ve.
+  Esa misma persona pone **los dos descuentos** en todas las oportunidades de Equipo Flotas,
+  también en las de otro comercial (`editaDescuentoConcesionario` en la ficha).
 - **Cambio de comercial** (solo ventas y administración; los comerciales de Equipo Flotas no
   tienen el botón «Cambiar», para que no vean a los demás): la empresa acompaña a la oportunidad
   (`pasarEmpresaDeFlotas`): pasa al nuevo comercial, se enlaza a la que él ya tuviera con ese

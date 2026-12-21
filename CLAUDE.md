@@ -5,7 +5,9 @@
 > cómo se publica y los errores que ya costaron días resolver. Si cambias algo importante,
 > actualiza también este archivo en el mismo commit.
 >
-> Última revisión completa: 11/11/2026.
+> Última revisión completa: 11/11/2026; revisado de nuevo el 21/12/2026. Las secciones 18 y 19
+> (20–21/12/2026, en producción desde el 21/12/2026) **prevalecen** sobre las secciones 10 a 13
+> donde no coincidan.
 
 ## Índice
 
@@ -201,9 +203,10 @@ Reglas para scripts nuevos:
 
 **Datos reales que se cargan con scripts** (las soluciones solo llevan esquema, nunca filas):
 `16-red-ebro-y-modelos.ps1` (zonas, concesionarios, sedes y modelos desde
-`scripts/dataverse/datos/red-ebro.json`), `30-sin-concesionario.ps1`,
-`31-cargar-usuarios.ps1` (usuarios desde el Excel de responsables) y
-`33-importar-objetivos.ps1` (objetivos del mes desde la plantilla). Los scripts de demo
+`scripts/dataverse/datos/red-ebro.json`), `30-sin-concesionario.ps1` (crea "Equipo Flotas"),
+`31-cargar-usuarios.ps1` (usuarios desde el Excel de responsables),
+`33-importar-objetivos.ps1` (objetivos del mes desde la plantilla) y
+`34-importar-historico.ps1` (histórico de oportunidades, una sola vez; requiere el 35). Los scripts de demo
 (`05`, `07`, `10`) **nunca** se ejecutan en producción.
 
 ## 7. Arquitectura del código
@@ -217,12 +220,16 @@ src/
     types.ts                 tipos de cada tabla y constantes de choices (Fase, RolApp...)
     leadsService.ts          oportunidades: alta, cambio de fase, edición, condiciones
     lineasService.ts         modelos de cada oportunidad (líneas) y su resumen en el lead
-    descuento.ts             reglas del descuento (pendiente, medias, Sin concesionario)
+    descuento.ts             reglas del descuento (pendiente, medias, Equipo Flotas)
     camposFase.ts            qué campos pide cada fase y cuáles son obligatorios (REQUISITOS)
     empresasService.ts       empresas (una por CIF y concesionario), duplicados
     asignacionesService.ts   qué sedes lleva cada usuario; compañeros de sede
     usuariosService.ts       guardar usuario: perfil, asignaciones, equipos y rol
     notificacionesService.ts campanita de ventas
+    propietario.ts           a nombre de quién se crea lo que cuelga de una oportunidad (crearDeLead)
+    cambiosService.ts        historial de cambios (fl_cambio)
+    importacionesService.ts, importacionExcel.ts   importaciones desde Excel y datos pendientes
+    tablaFasesExcel.ts       exportación de la tabla por fases a .xlsx
     kpiService.ts, actividadService.ts   cálculos de los paneles
     objetivosExcel.ts        exportar/importar la plantilla de objetivos (exceljs)
     excelExport.ts           descargas de tablas a Excel (tabla HTML)
@@ -310,23 +317,25 @@ cuenta real con ese rol.
 
 ## 10. Modelo de datos
 
-Solución `CRMFlotasB2B`, prefijo `fl_`. 14 tablas propias más `annotation` (adjuntos). Valores
+Solución `CRMFlotasB2B`, prefijo `fl_`. 16 tablas propias (las 14 de abajo más `fl_importacion` y `fl_cambio`, descritas en la sección 18) más `annotation` (adjuntos). Valores
 de choices en `src/lib/types.ts`.
 
 ### Red comercial y catálogo
 
 - **`fl_zona`**: 7 zonas (`fl_nombre` "Zona N", `fl_numero`, `fl_areamanager`).
 - **`fl_concesionario`**: grupo dealer (`fl_nombre`, `fl_cif`, `fl_activo`, `fl_equipo` →
-  `team` propietario de sus empresas). 42 reales más "Sin concesionario".
+  `team` propietario de sus empresas). 42 reales más "Equipo Flotas" (antes "Sin concesionario").
 - **`fl_ubicacion`** (sede): `fl_nombre` (p. ej. "Syrsa-Huelva", ya lleva el grupo),
   `fl_concesionario` (obligatorio), `fl_zona` (**la zona va en la sede**: un concesionario
   puede tener sedes en varias zonas), `fl_areamanager`, `fl_ciudad`, `fl_direccion`,
-  `fl_activo`. 108 reales más "Sin sede".
+  `fl_activo`, `fl_equipo` (→ `team` propietario de las oportunidades de la sede, sección 18).
+  108 reales más "Sin sede".
 - **`fl_modelo`**: catálogo (`fl_nombre` "S700 HEV LUXURY", `fl_familia`, `fl_motorizacion`,
   `fl_acabado`, `fl_orden`, `fl_activo`).
-- **"Sin concesionario" / "Sin sede"** (`30-sin-concesionario.ps1`): comodín para la gente de
-  EBRO que genera oportunidades sin ser de ningún concesionario. Se reconoce **por el nombre**
-  "Sin concesionario" (`asegurarSinConcesionario` en `leadsService.ts`).
+- **"Equipo Flotas" / "Sin sede"** (`30-sin-concesionario.ps1`; hasta el script 37 se llamaba
+  "Sin concesionario"): comodín para la gente de EBRO que genera oportunidades sin ser de ningún
+  concesionario. Se reconoce **por el nombre**, cualquiera de los dos (`asegurarSinConcesionario`
+  en `leadsService.ts`). Ver sección 19.
 
 ### Usuarios
 
@@ -350,7 +359,9 @@ de choices en `src/lib/types.ts`.
 - **`fl_lead`** = la **oportunidad**. Número autonumérico `L{SEQNUM:5}`. Campos:
   - Estructura: `fl_empresa`, `fl_concesionario`, `fl_ubicacion`, `fl_comercial` (→
     `fl_usuarioapp`), `fl_comercialresponsable` (texto con el nombre, para listas),
-    `fl_creadopor`, `ownerid` (el comercial: decide quién la ve).
+    `fl_creadopor`, `ownerid` (el equipo de su sede; en Equipo Flotas, el comercial: decide quién
+    la ve, sección 18), `fl_importacion` (carga de la que viene; vacío = creada en la app),
+    `fl_canalventa` y `fl_buyback` (solo Equipo Flotas, sección 19).
   - Copiados de la empresa para filtrar y ordenar: `fl_razonsocial`, `fl_cif`, contactos.
   - Situación de flota: `fl_numvehiculosactuales`, `fl_marcasactuales`,
     `fl_actividadeconomica`, `fl_modofinanciacionactual` (choice),
@@ -367,7 +378,7 @@ de choices en `src/lib/types.ts`.
   - **Eliminados de la app** (las columnas siguen en Dataverse, no usarlas):
     `fl_cuotasobjetivo`, `fl_kmtiempo`.
 - **`fl_lineaoportunidad`**: un modelo de la oportunidad. `fl_lead`, `fl_modelo`,
-  `fl_cantidad`, `fl_descuentoconcesionario`, `fl_descuentoventas` (% por modelo). Tras cada
+  `fl_cantidad`, `fl_descuentoconcesionario`, `fl_descuentoventas` (% por modelo), `fl_tipovehiculo` (VN / VO, solo Equipo Flotas). Tras cada
   cambio, `guardarResumenLineas` / `guardarCambiosLineas` recalculan el resumen del lead.
 - **`fl_fasehistorico`**: cuánto tiempo pasa cada oportunidad en cada fase. `fl_lead`,
   `fl_fase`, `fl_fechainicio`, `fl_fechafin` (vacío = abierta), `fl_esactual` (como mucho una
@@ -382,7 +393,8 @@ motivo. La opción 101000007 "8. Fidelización" sigue en Dataverse pero la app n
 
 - **`fl_tarea`**: tareas de una oportunidad (`fl_titulo`, `fl_tipo`, `fl_fecha`,
   `fl_estado`, `fl_notas`, `fl_enlace`, `fl_lead`; `fl_resultado` es antiguo).
-- **`fl_nota`**: notas (`fl_texto`, `fl_lead`, `fl_tarea` opcional, `fl_autor`).
+- **`fl_nota`**: notas (`fl_texto`, `fl_lead`, `fl_tarea` opcional, `fl_autor`, `fl_versionoferta`:
+  con número no es una nota sino una versión del PDF de la oferta, sección 19).
 - **`annotation`**: adjuntos de tareas y notas (`documentbody`, máx. 20 MB: ajuste del entorno, script `38-tamano-maximo-de-archivo.ps1`). Al listar no se
   pide el contenido, solo al descargar.
 
@@ -402,11 +414,13 @@ Todos en la Business Unit raíz. El aislamiento entre concesionarios se hace con
 
 | Tabla | CRM Flotas B2B - Concesionario | CRM Flotas B2B - Equipo de Ventas | CRM Flotas B2B - Administrador |
 |---|---|---|---|
-| `fl_lead`, `fl_fasehistorico`, `fl_tarea`, `fl_lineaoportunidad`, `fl_nota` | Crear/Leer/Escribir/Asignar **Basic** (solo lo suyo); borrar solo notas propias | Leer Global; **Escribir Global en `fl_lead` y `fl_lineaoportunidad`** (para el descuento de marca; la app solo le deja tocar eso) | Todo Global |
-| `fl_empresa` | Crear/Leer/Escribir/Asignar **Basic**: las suyas y las del equipo de su concesionario. **No puede leer empresas de otros concesionarios** | Leer Global | Todo Global |
+| `fl_lead`, `fl_fasehistorico`, `fl_tarea`, `fl_lineaoportunidad`, `fl_nota` | Crear/Leer/Escribir/Asignar **Basic** (lo suyo y lo de los equipos a los que pertenece); borrar solo notas propias | Leer, **Crear, Escribir y Asignar Global** (scripts 26, 32, 35 y 39); lo que puede tocar en pantalla lo decide la app (sección 18) | Todo Global |
+| `fl_empresa` | Crear/Leer/Escribir/Asignar **Basic**: las suyas y las del equipo de su concesionario. **No puede leer empresas de otros concesionarios** | Leer, **Crear, Escribir y Asignar Global** (scripts 35, 37 y 39) | Todo Global |
 | `fl_concesionario`, `fl_ubicacion`, `fl_zona`, `fl_modelo`, `fl_usuarioapp`, `fl_asignacion`, `fl_objetivo` | Leer Global | Leer Global; Crear/Escribir `fl_usuarioapp`; CRUD `fl_asignacion` y `fl_objetivo` | Todo Global |
-| `fl_notificacion` | **Ninguno** (las crea el navegador de ventas) | CRUD Global | Todo Global |
-| `annotation` | CRUD Basic | Leer Global | Todo Global |
+| `fl_notificacion` | **Ninguno** (las crea el navegador de ventas) | Crear/Leer/Borrar Global | Todo Global |
+| `annotation` | CRUD Basic | Leer, Crear, Escribir y Asignar Global | Todo Global |
+| `fl_importacion` | **Ninguno** | Crear/Leer/Escribir Global (no borra) | Todo Global |
+| `fl_cambio` | **Solo Crear** (no puede leerlo) | Crear/Leer Global | Todo Global |
 
 Además: Append/AppendTo Global en las tablas de la app (imprescindible para `@odata.bind`);
 Concesionario lee `team`; Equipo de Ventas puede leer cuentas, equipos y roles, cambiar
@@ -416,15 +430,16 @@ del rol Concesionario.
 
 **Consecuencias prácticas:**
 
-- Cada comercial ve **solo sus oportunidades** (Basic sobre `ownerid`), aunque comparta sede.
-  Al reasignar una oportunidad a otro comercial, las tareas, el histórico y las líneas se
-  reasignan en cascada.
+- Las oportunidades son del **equipo de su sede** (`ownerid`, sección 18): las ven todos los que
+  llevan esa sede, pero no los de otras sedes del mismo concesionario. En Equipo Flotas, que no
+  tiene equipo, cada comercial ve solo las suyas. Al cambiar el propietario, las tareas, el
+  histórico y las líneas se reasignan en cascada.
 - Un concesionario **nunca** ve datos de otro concesionario, ni siquiera pidiéndolos a la API.
   La app añade además sus propias comprobaciones (p. ej. el aviso de empresa duplicada solo se
   calcula para ventas y administración).
 - Por eso la regla "una oportunidad abierta por empresa" se apoya en
   `fl_empresa.fl_oportunidadabierta` y no en buscar oportunidades: el comercial no puede ver
-  las de sus compañeros.
+  las de otras sedes de su concesionario.
 
 **Además del rol de la app, todo usuario necesita el rol de sistema "Usuario Basic"** (Basic
 User). Ver sección 14.
@@ -437,18 +452,20 @@ Rutas en `src/App.tsx`; menú por rol en `src/components/layout/navConfig.ts`. `
 | Ruta | Rol | Qué hace |
 |---|---|---|
 | `/mi-actividad` (Inicio) | Concesionario | Cifras del mes o año (activadas, ventas, objetivo, conversión), últimas ventas, tareas con calendario y oportunidades por fase. Filtro de sede si lleva varias. |
-| `/mis-leads` (Mis oportunidades) | Concesionario | Tabla o pipeline (arrastrar una tarjeta abre el cambio de fase). Filtros múltiples, buscador en todos los campos, tareas y notas. Acepta `?fase=`. |
-| `/nuevo-lead` (Nueva oportunidad) | Concesionario | Alta en 2 pasos. Primero el CIF: si la empresa tiene una oportunidad abierta, no deja crear otra. Se elige la sede (si lleva varias) y el comercial (si la sede la llevan varios). Empieza en Prospección. |
-| `/lead/:id` (ficha) | Todos | Datos en bloques editables con el lápiz; Oferta por modelo; Cierre de la operación (en Cierre y Entrega); historial de fases con sus tareas; notas y adjuntos; cambio de fase con diálogo. Ventas solo edita el descuento de marca. |
+| `/mis-leads` (Mis oportunidades) | Concesionario | Tabla o pipeline (arrastrar una tarjeta abre el cambio de fase). Filtros múltiples, buscador en todos los campos, tareas y notas. Acepta `?fase=`. Incluye las de sus compañeros de sede, en modo consulta (sección 18). |
+| `/nuevo-lead` (Nueva oportunidad) | Concesionario; Equipo de Ventas si lleva Equipo Flotas | Alta en 2 pasos. Primero el CIF: si la empresa tiene una oportunidad abierta, no deja crear otra. Se elige la sede (si lleva varias) y el comercial (si la sede la llevan varios). Empieza en Prospección. En Equipo Flotas no se bloquea y se piden canal de venta y buyback (sección 19). |
+| `/lead/:id` (ficha) | Todos | Datos en bloques editables con el lápiz; Oferta por modelo; Cierre de la operación (en Cierre y Entrega); historial de fases con sus tareas; notas y adjuntos; cambio de fase con diálogo. Ventas edita el descuento de marca, el CIF y el comercial; en las importadas, toda la ficha con «Editar esta oportunidad»; y las de Equipo Flotas que lleva (secciones 18 y 19). El concesionario solo modifica las oportunidades de las que es comercial. |
 | `/empresas`, `/empresa/:id` | Concesionario (las suyas), Ventas (todas) | Empresas con estado y oportunidad en curso. La ficha de empresa, para ventas, muestra también las oportunidades del otro concesionario si hay duplicado. |
 | `/panel-kpi` (Inicio de ventas) | Equipo de Ventas | Cifras de toda la red, tabla por fase agrupable (zona → concesionario → sede, ranking de modelos), vistas propias guardadas en el navegador, análisis del pipeline. Filtros en cascada Zona → Concesionario → Sede → **Comercial** (separa a las personas que comparten sede, p. ej. las dos de "Sin concesionario"; con ese filtro puesto la tabla se desglosa sola en Concesionario → Comercial, que también existe como vista). Botón de descarga en la cabecera de la tabla: la exporta a .xlsx con formato (`tablaFasesExcel.ts`), tal y como se ve, con sus filtros. Aviso de descuentos pendientes. |
 | `/seguimiento` (Oportunidades) | Equipo de Ventas | Todas las oportunidades en tabla o pipeline (solo lectura), filtros (incluido **Comercial**, en cascada tras Sede), columnas configurables, `?descuento=pendiente`. |
+| `/importaciones` | Equipo de Ventas y Administrador (no con "Ver como") | Cargas desde Excel (histórico e importaciones): plantilla, verificación previa, oportunidades de cada carga con lo que les falta y edición de varias a la vez. Ver sección 18. |
 | `/info` | Equipo de Ventas | Directorio: concesionario → sedes → usuarios. |
 | `/configuracion` | Equipo de Ventas | Objetivo mensual por sede (el del concesionario es la suma). Filtros en cascada **Zona, Concesionario, Sede y Comercial** (bidireccionales). Exportar e importar Excel con el formato de la plantilla (hoja `PLANTILLA`, columnas `DEALER` y `OBJETIVO`). |
-| `/usuarios` (Usuarios y accesos) | Equipo de Ventas y Administrador (no con "Ver como") | Alta y edición de usuarios: tipo, activo y "lo que lleva" (árbol concesionario → sedes). Al guardar sincroniza asignaciones, equipos y rol de seguridad. Ventas no ve ni crea administradores. |
+| `/usuarios` (Usuarios y accesos) | Equipo de Ventas y Administrador (no con "Ver como") | Alta y edición de usuarios: tipo, activo y "lo que lleva" (árbol concesionario → sedes). Al guardar sincroniza asignaciones, equipos y rol de seguridad. Ventas no ve ni crea administradores. Casilla «Equipo Flotas» para usuarios de ventas (sección 19). |
 
 La **campanita** (`Campanita.tsx`, en la barra superior) solo aparece para ventas y
-administración.
+administración. A quien de ventas lleva Equipo Flotas no le muestra los avisos de descuento de
+marca pendiente (sección 19).
 
 ## 13. Reglas de negocio
 
@@ -458,7 +475,9 @@ administración.
   Negociación (`esFaseAbierta`). Al pasar a Cierre, Entrega o Perdido, la empresa queda libre y
   se puede abrir otra. Lo controla `fl_empresa.fl_oportunidadabierta`, que mantiene
   `cambiarFaseLead` → `sincronizarEmpresaConFase`. Otro concesionario sí puede tener su propia
-  oportunidad para el mismo CIF.
+  oportunidad para el mismo CIF. **Excepción Equipo Flotas** (sección 19): no se bloquea; una
+  empresa puede tener varias oportunidades en curso y `fl_oportunidadabierta` solo recuerda la
+  última.
 - Al llegar a Cierre o Entrega la empresa pasa a "Cliente" automáticamente.
 - **Cambio de fase** (`cambiarFaseLead`): cierra la fila abierta de `fl_fasehistorico`
   calculando los días, crea la nueva y actualiza `fl_faseactual` (y el motivo si es Perdido).
@@ -485,7 +504,7 @@ administración.
   marca y la fase no es Cierre, Entrega ni Perdido. Se marca en naranja y genera notificación.
 - Si el comercial cambia su descuento de un modelo, el de marca de ese modelo se borra para que
   ventas lo revise.
-- **Excepción "Sin concesionario"**: esas oportunidades las lleva gente de EBRO, que rellena
+- **Excepción "Equipo Flotas"** (antes "Sin concesionario"): esas oportunidades las lleva gente de EBRO, que rellena
   **los dos** descuentos. Nunca están pendientes ni generan aviso.
 - Validación: cada % entre 0 y 100, la suma de los dos ≤ 100, unidades enteras.
 
@@ -511,7 +530,7 @@ administración.
   no en el repo): hoja `PLANTILLA` (la del archivo original tiene un espacio al final del
   nombre; el código lo tolera), columnas `DEALER` (sede, p. ej. "Syrsa-Huelva") y `OBJETIVO`.
   Las filas TOTAL se ignoran. La importación compara nombres sin acentos ni signos.
-- Las sedes de "Sin concesionario" no tienen objetivo.
+- La sede de "Equipo Flotas" ("Sin sede") no tiene objetivo.
 
 ### KPIs
 
@@ -539,9 +558,11 @@ Para que una persona pueda usar la app tienen que cumplirse **todas** estas cond
    del que forme parte.
 6. **Perfil en `fl_usuarioapp`** con su correo, tipo y sedes. Se hace en **Usuarios y
    accesos** (o en bloque con `31-cargar-usuarios.ps1`). Al guardar, si la cuenta ya existe
-   en el entorno, se vincula (`fl_systemuserid`), se añade al equipo de su concesionario y se
-   le pone el rol de la app. Si todavía no existe, queda el perfil y hay que **volver a
-   guardarlo** (o relanzar el script 31) cuando la tenga.
+   en el entorno, se vincula (`fl_systemuserid`), se añade al equipo de su concesionario y a los
+   equipos de sus sedes (sección 18) y se le pone el rol de la app. Si todavía no existe, queda
+   el perfil y hay que **volver a guardarlo en Usuarios y accesos** cuando la tenga. **El script
+   31 no añade a los equipos de sede**: tras usarlo hay que guardar cada usuario en Usuarios y
+   accesos; si no, no verá las oportunidades de su sede.
 
 **Carga masiva** (`31-cargar-usuarios.ps1 -Excel <Excel de responsables> [-SinConcesionario
 correo1,correo2] [-Simular]`): lee la hoja "RESPONSABLE EBRO BUSINESS". Si un usuario aparece
@@ -559,7 +580,7 @@ cambia roles existentes. **El Excel tiene datos personales: no se sube al reposi
   del invitado devolvía 200.
 - **Causa**: la app hablaba con Dataverse a través del **conector**
   `commondataserviceforapps`. Para un invitado, el conector se presentaba con la identidad de
-  **su propio tenant de origen** (p. ej. HUB TECH FACTORY) y el Dataverse de EBRO no lo
+  **su propio tenant de origen** (el de su empresa) y el Dataverse de EBRO no lo
   reconocía.
 - **Solución** (06/11/2026, commit `d9fe9ef`): todas las tablas de la app pasaron a ser
   **orígenes nativos de Dataverse** (`pac code add-data-source -a dataverse -t <tabla>`), que
@@ -568,7 +589,7 @@ cambia roles existentes. **El Excel tiene datos personales: no se sube al reposi
 - **Qué NO era** (ya se descartó, no volver a investigarlo): licencias, consentimiento en
   Entra ID, roles, el correo del perfil.
 - **Prevención**: toda tabla nueva → origen nativo (sección 6, paso 6). Para probarlo de
-  verdad hace falta una **cuenta de invitado real** (p. ej. `ext.allanos@ebrofactory.com`),
+  verdad hace falta una **cuenta de invitado real** (la de pruebas de la responsable del proyecto),
   porque con una cuenta interna nunca se reproduce.
 
 ### 15.2 Login de invitados: el UPN no coincide con el correo
@@ -599,7 +620,7 @@ comprueba que no aparecen datos de demo.
   Configuración → Producto → Características), crear la app con `pac code init` y añadir los
   orígenes de datos.
 - Las soluciones llevan esquema, no datos: en un entorno nuevo hay que cargar la red real
-  (`16`), "Sin concesionario" (`30`), usuarios (`31`) y objetivos (`33`).
+  (`16`), "Equipo Flotas" (`30`), usuarios (`31`) y objetivos (`33`).
 - `enum` de TypeScript no compila (`erasableSyntaxOnly`).
 - Un `<select>` nativo con opciones de colores se ve mal: por eso `FaseSelect` es un
   componente propio.
@@ -639,14 +660,17 @@ comprueba que no aparecen datos de demo.
     fase se cambia desde la ficha («Cambiar fase»).
 - Textos formales y en español de España.
 
-## 17. Pendientes conocidos (11/11/2026)
+## 17. Pendientes conocidos (revisado el 21/12/2026)
 
-- **Usuarios de producción**: hay 49 perfiles cargados; **43 aún no tienen cuenta** en el
-  entorno. Cuando la tengan, volver a guardar el usuario en Usuarios y accesos o relanzar
-  `31-cargar-usuarios.ps1` con `DV_ENTORNO=prod`.
-- **Rol "Usuario Basic"**: comprobar que todos los usuarios de producción lo tienen. Al menos
-  Julio Andia, Jesús Ferrer, Cesar Val, Jose Carlos Morion y Daniel Rodríguez no lo tenían. El
-  script 31 todavía no lo asigna.
+- **Usuarios de producción** (comprobado el 21/12/2026): 71 perfiles, 67 activos; 64 con cuenta
+  vinculada, todos con su rol de la app, "Usuario Basic" y sus equipos de sede y de
+  concesionario. Quedan **3 perfiles activos sin cuenta vinculada**: hay que guardarlos en
+  Usuarios y accesos cuando la tengan (el script 31 no añade a los equipos de sede ni asigna
+  "Usuario Basic").
+- **Histórico de producción** (importación IMP-1000): CIF provisionales `HIST001`... y
+  oportunidades sin comercial, pendientes de completar desde Importaciones.
+- **Auditoría nativa de Dataverse**: desactivada en producción. El historial que usa la app es
+  `fl_cambio` (sección 18).
 - **Sede "Vian-Las Rozas"**: está en la plantilla de objetivos (objetivo 5) pero no existe en
   la app. Darla de alta si es real.
 - La pantalla de error de inicio de sesión muestra datos de diagnóstico técnicos; valorar
@@ -675,7 +699,9 @@ edita una oportunidad.
 
 - **Un equipo propietario por sede**: `team` "CRM Flotas Sede - <sede>", guardado en
   `fl_ubicacion.fl_equipo`, con el rol Concesionario. Sus miembros son quienes llevan esa sede
-  o el concesionario entero. Lo mantienen `guardarUsuario` y el script 35.
+  o el concesionario entero. Lo mantiene `guardarUsuario`; el script 35 los creó y rellenó la
+  primera vez (si se relanza, su último paso no toca las oportunidades sin comercial, que son
+  del equipo de su concesionario).
 - **Las oportunidades son del equipo de su sede** (`ownerid`), así que las ven todos sus
   miembros, las cree quien las cree. Lo que cuelga de ella (líneas, tareas, notas, histórico de
   fases, adjuntos) se crea también a nombre del equipo: `src/lib/propietario.ts`
@@ -787,7 +813,11 @@ concesionario, de modo que los concesionarios y el resto de ventas no cambian.
   de ventas lleva Equipo Flotas (`sinAvisoDescuento`); es cosa del equipo de ventas de la red.
   El resto de avisos sí los ve.
   Esa misma persona pone **los dos descuentos** en todas las oportunidades de Equipo Flotas,
-  también en las de otro comercial (`editaDescuentoConcesionario` en la ficha).
+  también en las de otro comercial (`editaDescuentoConcesionario` en la ficha). Con ese mismo
+  permiso puede cambiar las condiciones de la oferta y, en Cierre, las unidades. Tampoco ve el
+  aviso en Oportunidades (`/seguimiento`). Y si abre «Nueva oportunidad» desde la ficha de una
+  empresa de otro comercial, la app propone a ese comercial (para no crear otra empresa con el
+  mismo CIF a su nombre).
 - **Cambio de comercial** (solo ventas y administración; los comerciales de Equipo Flotas no
   tienen el botón «Cambiar», para que no vean a los demás): la empresa acompaña a la oportunidad
   (`pasarEmpresaDeFlotas`): pasa al nuevo comercial, se enlaza a la que él ya tuviera con ese

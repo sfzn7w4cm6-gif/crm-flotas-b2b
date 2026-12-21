@@ -92,7 +92,7 @@ export function DetalleEmpresa() {
             {EstadoEmpresaLabel[empresa.fl_estado ?? EstadoEmpresa.ClientePotencial]}
           </span>
           {((!soloLectura && !abierta) || deFlotas) && (
-            <button type="button" className="btn-primary" onClick={() => navigate('/nuevo-lead', { state: { cif: empresa.fl_cif } })}>
+            <button type="button" className="btn-primary" onClick={() => navigate('/nuevo-lead', { state: { cif: empresa.fl_cif, propietario: deFlotas ? empresa._ownerid_value : undefined } })}>
               Nueva oportunidad
             </button>
           )}

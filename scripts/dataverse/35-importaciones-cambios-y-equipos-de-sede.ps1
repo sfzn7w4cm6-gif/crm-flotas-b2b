@@ -19,8 +19,10 @@
   4. Equipo de Ventas puede cambiar el comercial y el CIF de cualquier oportunidad:
      Assign Global en las tablas de la oportunidad y Write Global en fl_empresa.
 
-  Despues de ejecutarlo en un entorno nuevo: registrar fl_importacion y fl_cambio como
-  origenes nativos (pac code add-data-source -a dataverse -t <tabla>).
+  fl_importacion y fl_cambio ya figuran como origenes nativos en power.config.json y viajan con
+  pac code push: NO hay que ejecutar pac code add-data-source en otros entornos (CLAUDE.md, 18).
+
+  El ultimo paso no toca las oportunidades sin comercial: son del equipo de su concesionario.
 #>
 . "$PSScriptRoot\lib.ps1"
 $api = "$($script:DvOrgUrl)/api/data/v9.2"
@@ -131,7 +133,9 @@ Write-Host "    [+] $m altas en equipos de sede"
 
 Write-Host "--- Oportunidades al equipo de su sede ---"
 $n = 0
-foreach ($l in (Q "fl_leads?`$select=fl_leadid,fl_numero,_fl_ubicacion_value,_ownerid_value")) {
+foreach ($l in (Q "fl_leads?`$select=fl_leadid,fl_numero,_fl_ubicacion_value,_ownerid_value,_fl_comercial_value")) {
+    # Las que no tienen comercial son del equipo de su concesionario (su sede es provisional): no se tocan.
+    if (-not $l._fl_comercial_value) { continue }
     $teamId = $equipoDe[$l._fl_ubicacion_value]
     if (-not $teamId -or $l._ownerid_value -eq $teamId) { continue }
     Invoke-RestMethod -Uri "$api/fl_leads($($l.fl_leadid))" -Headers (Get-DvHeaders) -Method Patch -Body (@{ "ownerid@odata.bind" = "/teams($teamId)" } | ConvertTo-Json) | Out-Null

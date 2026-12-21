@@ -73,11 +73,11 @@ o ayuda puntual, **H** = histórico (ya aplicado, se conserva como registro).
 | `27-auditoria-migracion.ps1` | L | Comprueba que todas las tablas `fl_*` están en la solución. |
 | `28-notificaciones.ps1` | E | `fl_notificacion` (campanita de ventas). |
 | `29-objetivos-por-sede.ps1` | E | `fl_objetivo.fl_ubicacion`. |
-| `30-sin-concesionario.ps1` | D | Concesionario "Sin concesionario" y sede "Sin sede". |
-| `31-cargar-usuarios.ps1` | D | Carga de usuarios desde el Excel de responsables. `-Excel <ruta> [-SinConcesionario a@x.com,...] [-Simular]`. |
+| `30-sin-concesionario.ps1` | D | Concesionario "Equipo Flotas" (si ya existe "Sin concesionario", lo mantiene) y sede "Sin sede". |
+| `31-cargar-usuarios.ps1` | D | Carga de usuarios desde el Excel de responsables. `-Excel <ruta> [-SinConcesionario a@x.com,...] [-Simular]`. No añade a los equipos de sede (script 35): después hay que guardar cada usuario en Usuarios y accesos. |
 | `32-descuento-por-modelo.ps1` | E | Descuentos por modelo, aviso de condiciones, permisos de ventas en las líneas. |
 | `33-importar-objetivos.ps1` | D | Objetivos del mes desde la plantilla (`PLANTILLA`: `DEALER` / `OBJETIVO`). `-Excel <ruta> [-Simular]`. |
-| `34-importar-historico.ps1` | D | Histórico de oportunidades desde el Excel de la red (datos reales: el Excel no va al repositorio). `-Excel <ruta> [-SinComercial] [-TodoEnProceso <empresa>] [-ExcluirEmpresas <empresa>] [-Simular] [-Informe]`. Con `-SinComercial` todas entran sin comercial, a nombre del equipo de su concesionario. |
+| `34-importar-historico.ps1` | D | Histórico de oportunidades desde el Excel de la red (datos reales: el Excel no va al repositorio). `-Excel <ruta> [-SinComercial] [-ComercialSinConcesionario <correo>] [-TodoEnProceso <empresa>] [-ExcluirEmpresas <empresa>] [-Simular] [-Informe <ruta.csv>]` (`-ComercialUnico <correo>` solo para pruebas en desarrollo). Con `-SinComercial` todas entran sin comercial, a nombre del equipo de su concesionario. |
 | `35-importaciones-cambios-y-equipos-de-sede.ps1` | E | `fl_importacion`, `fl_cambio`, un equipo por sede (`fl_ubicacion.fl_equipo`) y paso de las oportunidades al equipo de su sede. |
 | `36-numero-de-importacion.ps1` | E | `fl_importacion.fl_numero` (autonumérico `IMP-0001`). |
 | `37-equipo-flotas.ps1` | E | "Sin concesionario" pasa a llamarse "Equipo Flotas"; canal de venta, buyback, VN / VO y versión de la oferta; ventas asigna empresas. |

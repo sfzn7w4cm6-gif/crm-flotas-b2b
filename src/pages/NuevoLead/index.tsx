@@ -36,7 +36,10 @@ export function NuevoLead() {
   const { usuario, ubicacion, sedes, concesionarios, effectiveRol } = useAuth()
   const navigate = useNavigate()
   // Desde la ficha de una empresa se llega con su CIF ya puesto.
-  const cifInicial = (useLocation().state as { cif?: string } | null)?.cif
+  // Desde una empresa de Equipo Flotas llega también de quién es, para proponer a su comercial.
+  const llegada = useLocation().state as { cif?: string; propietario?: string } | null
+  const cifInicial = llegada?.cif
+  const propietarioInicial = llegada?.propietario
 
   const [paso, setPaso] = useState(0)
   const [form, setForm] = useState<Form>({ cif: cifInicial })
@@ -81,7 +84,12 @@ export function NuevoLead() {
     }
     fetchComercialesDeSede(sede.fl_ubicacionid, sede._fl_concesionario_value)
       .then((lista) => {
-        if (!cancelado) setComerciales(lista.some((u) => u.fl_usuarioappid === usuario.fl_usuarioappid) ? lista : [usuario, ...lista])
+        if (cancelado) return
+        setComerciales(lista.some((u) => u.fl_usuarioappid === usuario.fl_usuarioappid) ? lista : [usuario, ...lista])
+        // La empresa de la que se viene es de otro comercial: la oportunidad se le propone a él,
+        // para no crear una segunda empresa con el mismo CIF a nombre de quien la da de alta.
+        const suyo = propietarioInicial ? lista.find((u) => u._fl_systemuserid_value === propietarioInicial) : undefined
+        if (suyo) setComercialId(suyo.fl_usuarioappid)
       })
       .catch(() => {
         if (!cancelado) setComerciales([usuario])
@@ -89,7 +97,7 @@ export function NuevoLead() {
     return () => {
       cancelado = true
     }
-  }, [sede, usuario, eligeComercial, flotasListo])
+  }, [sede, usuario, eligeComercial, flotasListo, propietarioInicial])
 
   const comercial = comerciales.find((c) => c.fl_usuarioappid === comercialId) ?? usuario ?? undefined
   // En Equipo Flotas cada comercial tiene sus empresas: se busca entre las de quien va a llevarla,

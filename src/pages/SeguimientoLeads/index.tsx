@@ -15,7 +15,9 @@ import { claveComercial, coincideBusqueda, coincideModelo, fetchTextosExtra, opc
 import { fetchConcesionarios, fetchUbicaciones, fetchUsuariosApp } from '../../lib/usuariosService'
 import { comercialesDeSedes, fetchAsignaciones } from '../../lib/asignacionesService'
 import { fetchZonas } from '../../lib/catalogosService'
-import { CanalVentaLabel } from '../../lib/types'
+import { CanalVentaLabel, RolApp } from '../../lib/types'
+import { useAuth } from '../../context/AuthContext'
+import { useLlevaFlotas } from '../../context/useLlevaFlotas'
 import type { Asignacion, Concesionario, Fase, Lead, Modelo, Ubicacion, UsuarioApp, Zona } from '../../lib/types'
 import { descargarExcel } from '../../lib/excelExport'
 import { ConfigTarjetas, VistaPipeline } from '../MisLeads/VistaPipeline'
@@ -49,6 +51,9 @@ const ORDEN_INICIAL: ColKey[] = COLUMNAS.map((c) => c.key)
 const COLUMNAS_VISIBLES_POR_DEFECTO: ColKey[] = ['numero', 'empresa', 'concesionario', 'comercial', 'fase', 'vehiculos', 'descuento', 'proximaAccion', 'fechaProximaAccion']
 
 export function SeguimientoLeads() {
+  // Quien de ventas lleva Equipo Flotas no recibe el aviso de descuento de marca pendiente.
+  const { effectiveRol } = useAuth()
+  const sinAvisoDescuento = useLlevaFlotas() === true && effectiveRol === RolApp.EquipoVentas
   const [params] = useSearchParams()
   const [leads, setLeads] = useState<Lead[]>([])
   const [concesionarios, setConcesionarios] = useState<Concesionario[]>([])
@@ -297,7 +302,7 @@ export function SeguimientoLeads() {
         <h1>Seguimiento de oportunidades</h1>
       </div>
 
-      <AvisoDescuentos n={sinDescuento} onVer={soloSinDescuento ? undefined : () => setSoloSinDescuento(true)} />
+      <AvisoDescuentos n={sinAvisoDescuento ? 0 : sinDescuento} onVer={soloSinDescuento ? undefined : () => setSoloSinDescuento(true)} />
 
       <div className="lista-barra">
         <div className="lista-filtros">

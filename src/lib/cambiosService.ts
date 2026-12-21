@@ -43,7 +43,10 @@ export async function registrarCambios(leadId: string, cambios: CambioNuevo[]): 
         'fl_lead@odata.bind': `/${Tables.Lead}(${leadId})`,
       })
     } catch {
-      return
+      // Se sigue con el resto. Un concesionario puede crear la fila pero no leerla (así no ve el
+      // historial): Dataverse la guarda y devuelve error al no poder devolvérsela. Comprobado el
+      // 21/12/2026: con «return» solo quedaba apuntado el primer cambio de cada guardado.
+      continue
     }
   }
 }

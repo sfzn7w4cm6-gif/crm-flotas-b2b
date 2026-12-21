@@ -76,7 +76,7 @@ function mostrar(def: DefDato, v: string): string {
 }
 
 function errorDe(def: DefDato, v: string): string | null {
-  if (!v.trim()) return def.clave === 'razonSocial' || def.clave === 'cif' ? `${def.label}: es obligatorio.` : null
+  if (!v.trim()) return def.clave === 'razonSocial' || def.clave === 'cif' || def.clave === 'canalVenta' ? `${def.label}: es obligatorio.` : null
   if (def.tipo === 'email' && !emailValido(v)) return 'El e-mail no tiene un formato válido.'
   if (def.tipo === 'telefono' && !telefonoValido(v)) return 'El teléfono debe tener 9 cifras (con +34 opcional).'
   if (def.tipo === 'cif' && !cifNifValido(v)) return 'El CIF / NIF no tiene un formato válido.'

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useLlevaFlotas } from '../../context/useLlevaFlotas'
 import { Icon } from '../../components/Icon'
 import { FaseColumnas } from '../../components/charts/FaseColumnas'
 import { FiltroMulti, FiltroSimple } from '../../components/filtros/Filtros'
@@ -22,7 +23,7 @@ import {
 import { fetchConcesionarios, fetchUbicaciones, fetchUsuariosApp } from '../../lib/usuariosService'
 import { comercialesDeSedes, fetchAsignaciones } from '../../lib/asignacionesService'
 import { fetchZonas } from '../../lib/catalogosService'
-import { FASES_ACTIVAS, Fase, FaseLabel } from '../../lib/types'
+import { FASES_ACTIVAS, Fase, FaseLabel, RolApp } from '../../lib/types'
 import type { Asignacion, Concesionario, EstadoTarea, FaseHistorico, Lead, Modelo, Objetivo, Tarea, Ubicacion, UsuarioApp, Zona } from '../../lib/types'
 import { PeriodoFiltro } from './PeriodoFiltro'
 import { AvisoDescuentos } from '../../components/AvisoDescuentos'
@@ -105,7 +106,9 @@ export function MiActividad() {
  */
 export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; debajo?: (d: DatosInicio) => ReactNode }) {
   const red = modo === 'red'
-  const { usuario, concesionario, sedes } = useAuth()
+  const { usuario, concesionario, sedes, effectiveRol } = useAuth()
+  // Quien de ventas lleva Equipo Flotas no recibe el aviso de descuento de marca pendiente.
+  const sinAvisoDescuento = useLlevaFlotas() === true && effectiveRol === RolApp.EquipoVentas
   const [todosLeads, setLeads] = useState<Lead[]>([])
   const [historico, setHistorico] = useState<FaseHistorico[]>([])
   const [tareas, setTareas] = useState<Tarea[] | null>(null)
@@ -535,7 +538,7 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
         </div>
       )}
 
-      {red && <AvisoDescuentos n={leads.filter(descuentoPendiente).length} enlace="/seguimiento?descuento=pendiente" />}
+      {red && !sinAvisoDescuento && <AvisoDescuentos n={leads.filter(descuentoPendiente).length} enlace="/seguimiento?descuento=pendiente" />}
 
       <section className="inicio-resumen" aria-label={`Resumen de ${etiquetaPeriodo}`}>
         <Metrica titulo="Oportunidades activadas" ayuda="Oportunidades con las que ya hubo al menos un primer contacto" eventos={eventosActivados} periodo={periodo} />

@@ -732,7 +732,13 @@ edita una oportunidad.
   `createdon`). Lo escribe la app al guardar (`cambiosService.ts`), sin interrumpir nunca el
   guardado si falla. El concesionario puede crear filas pero no leerlas.
 - Lo ve ventas y administración con el **icono de información** de la cabecera de la ficha
-  (`InfoRegistro.tsx`). Empieza a contar desde que se publica: lo anterior no existe.
+  (`InfoRegistro.tsx`). Empieza a contar desde que se publica (producción: 21/12/2026): lo
+  anterior no existe. «Último cambio» sale de `fl_cambio`, **no** de `modifiedon` / `modifiedby`
+  de Dataverse, que también cambian con operaciones técnicas (el script 35 dejó todas las
+  oportunidades como modificadas por quien lo ejecutó). Cada fila indica si el campo se añadió,
+  se modificó o se borró.
+- Un concesionario puede crear filas pero no leerlas: Dataverse guarda la fila y devuelve error
+  al no poder devolvérsela, así que `registrarCambios` sigue con el resto aunque una falle.
 
 ### Aviso sobre `pac code add-data-source`
 
@@ -772,6 +778,9 @@ concesionario, de modo que los concesionarios y el resto de ventas no cambian.
   con `fl_versionoferta` = número (el PDF va adjunto, el texto es el comentario); no se
   borran y la última es la vigente. Esas notas no salen en el apartado Notas.
 - **Oportunidades** (`/seguimiento`): columnas «Canal de venta» y «Buyback» y filtro de canal.
+- **Aviso de descuento de marca pendiente** (campanita y aviso de Inicio): no se muestra a quien
+  de ventas lleva Equipo Flotas (`sinAvisoDescuento`); es cosa del equipo de ventas de la red.
+  El resto de avisos sí los ve.
 - **Cambio de comercial** (solo ventas y administración; los comerciales de Equipo Flotas no
   tienen el botón «Cambiar», para que no vean a los demás): la empresa acompaña a la oportunidad
   (`pasarEmpresaDeFlotas`): pasa al nuevo comercial, se enlaza a la que él ya tuviera con ese

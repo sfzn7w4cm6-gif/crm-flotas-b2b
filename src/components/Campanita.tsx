@@ -12,7 +12,9 @@ import {
   sincronizarNotificaciones,
 } from '../lib/notificacionesService'
 import { fetchConcesionarios } from '../lib/usuariosService'
-import { TipoNotificacion } from '../lib/types'
+import { useAuth } from '../context/AuthContext'
+import { useLlevaFlotas } from '../context/useLlevaFlotas'
+import { RolApp, TipoNotificacion } from '../lib/types'
 import type { Notificacion } from '../lib/types'
 import './Campanita.css'
 
@@ -26,7 +28,12 @@ const formatoFecha =(iso?: string) => (iso ? new Date(iso).toLocaleDateString('e
 
 export function Campanita() {
   const [abierta, setAbierta] = useState(false)
-  const [notifs, setNotifs] = useState<Notificacion[]>([])
+  const [todas, setNotifs] = useState<Notificacion[]>([])
+  // El descuento de marca de los concesionarios lo pone el equipo de ventas de la red. Quien de
+  // ventas lleva Equipo Flotas (donde cada uno pone los dos descuentos) no recibe ese aviso.
+  const { effectiveRol } = useAuth()
+  const sinAvisoDescuento = useLlevaFlotas() === true && effectiveRol === RolApp.EquipoVentas
+  const notifs = useMemo(() => (sinAvisoDescuento ? todas.filter((n) => n.fl_tipo !== TipoNotificacion.DescuentoPendiente) : todas), [todas, sinAvisoDescuento])
   const [leadIdsPendientes, setLeadIdsPendientes] = useState<Set<string>>(new Set())
   const [cifsDuplicados, setCifsDuplicados] = useState<Set<string>>(new Set())
   const [leadIdsCondiciones, setLeadIdsCondiciones] = useState<Set<string>>(new Set())

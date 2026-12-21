@@ -14,6 +14,7 @@ import { PanelKPI } from './pages/PanelKPI'
 import { Info } from './pages/Info'
 import { Configuracion } from './pages/Configuracion'
 import { Usuarios } from './pages/Usuarios'
+import { Importaciones } from './pages/Importaciones'
 import './App.css'
 
 function Home() {
@@ -63,6 +64,7 @@ function App() {
         <Route path="/panel-kpi" element={<PanelKPI />} />
         <Route path="/info" element={<Info />} />
         <Route path="/configuracion" element={<Configuracion />} />
+        <Route path="/importaciones" element={<SoloGestion><Importaciones /></SoloGestion>} />
         <Route path="/usuarios" element={<SoloGestion><Usuarios /></SoloGestion>} />
       </Route>
     </Routes>

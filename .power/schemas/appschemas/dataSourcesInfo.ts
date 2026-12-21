@@ -3782,6 +3782,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "fl_cambios": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "fl_cambioid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "fl_concesionarios": {
     "tableId": "",
     "version": "",
@@ -3800,6 +3807,13 @@ export const dataSourcesInfo = {
     "tableId": "",
     "version": "",
     "primaryKey": "fl_fasehistoricoid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "fl_importacions": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "fl_importacionid",
     "dataSourceType": "Dataverse",
     "apis": {}
   },

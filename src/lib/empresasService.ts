@@ -4,18 +4,24 @@ import type { Empresa } from './types'
 const EMPRESA_SELECT =
   'fl_empresaid,fl_razonsocial,fl_cif,fl_actividadeconomica,fl_nombreresponsable,fl_telefonocorporativo,fl_emailcorporativo,' +
   'fl_numvehiculosactuales,fl_marcasactuales,fl_modofinanciacionactual,fl_vencimientocontratosactuales,fl_estado,' +
-  '_fl_concesionario_value,_fl_oportunidadabierta_value'
+  '_fl_concesionario_value,_fl_oportunidadabierta_value,_ownerid_value'
 
 /** El CIF se guarda sin espacios, guiones ni puntos y en mayúsculas, para que "b-12.345.678" y "B12345678" sean la misma empresa. */
 export function normalizarCif(cif: string): string {
   return cif.replace(/[\s.-]/g, '').toUpperCase()
 }
 
-/** La empresa con ese CIF en el concesionario indicado, o null si aún no existe. */
-export async function buscarEmpresaPorCif(concesionarioId: string, cif: string): Promise<Empresa | null> {
+/**
+ * La empresa con ese CIF en el concesionario indicado, o null si aún no existe. Con
+ * propietarioId, solo la que es de esa persona: en Equipo Flotas cada comercial tiene sus
+ * empresas y no ve las de los demás.
+ */
+export async function buscarEmpresaPorCif(concesionarioId: string, cif: string, propietarioId?: string): Promise<Empresa | null> {
   const filas = await listRecords<Empresa>(Tables.Empresa, {
     select: EMPRESA_SELECT,
-    filter: `fl_cif eq '${normalizarCif(cif).replace(/'/g, "''")}' and _fl_concesionario_value eq ${concesionarioId}`,
+    filter:
+      `fl_cif eq '${normalizarCif(cif).replace(/'/g, "''")}' and _fl_concesionario_value eq ${concesionarioId}` +
+      (propietarioId ? ` and _ownerid_value eq ${propietarioId}` : ''),
     top: 1,
   })
   return filas[0] ?? null

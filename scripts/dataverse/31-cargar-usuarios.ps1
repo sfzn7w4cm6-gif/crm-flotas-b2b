@@ -1,4 +1,4 @@
-<#
+﻿<#
   Carga masiva de usuarios concesionario desde el Excel de responsables (hoja
   "RESPONSABLE EBRO BUSINESS": concesionario, exposicion/sede, nombre, mail, telefono)
   mas usuarios sueltos asignados a "Sin concesionario". Hace lo mismo que guardar un
@@ -59,7 +59,8 @@ foreach ($f in $filas) {
     if (-not $personas.Contains($f.mail)) { $personas[$f.mail] = @{ nombre = $f.nombre; tel = $f.tel; sedes = @{} } }
     $personas[$f.mail].sedes[$s.fl_ubicacionid] = $s
 }
-$sinConc = $concPorNorm[(Norm 'Sin concesionario')]
+$sinConc = $concPorNorm[(Norm 'Equipo Flotas')]
+if (-not $sinConc) { $sinConc = $concPorNorm[(Norm 'Sin concesionario')] }   # nombre anterior al script 37
 $sinSede = $sedePorNorm[(Norm 'Sin sede')]
 foreach ($m in $SinConcesionario) {
     $m = $m.Trim().ToLowerInvariant()

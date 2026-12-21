@@ -1,3 +1,4 @@
+import { fijarAutorDeCambios } from '../lib/cambiosService'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getContext } from '@microsoft/power-apps/app'
 import type { IContext } from '@microsoft/power-apps/app'
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         const u = usuarios[0]
         setUsuario(u)
+        fijarAutorDeCambios(u.fl_nombre)
 
         // Sedes que lleva: las de sus asignaciones. Sin asignaciones (usuarios antiguos), su sede principal.
         const asigs = await fetchAsignaciones(u.fl_usuarioappid)

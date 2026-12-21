@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon'
 import { FaseColumnas } from '../../components/charts/FaseColumnas'
 import { FiltroMulti, FiltroSimple } from '../../components/filtros/Filtros'
 import { CalendarioTareas, FilaTarea } from '../../components/tareas/Tareas'
-import { fetchMisLeads, fetchTodosLosLeads } from '../../lib/leadsService'
+import { esSuOportunidad, fetchMisLeads, fetchTodosLosLeads } from '../../lib/leadsService'
 import { calcularHitos, dentroDePeriodos, fetchMiHistorico, nombrePeriodos, periodoActual, rangoPeriodo, resumenPeriodos } from '../../lib/actividadService'
 import type { PeriodoMulti } from '../../lib/actividadService'
 import { fetchModelos } from '../../lib/catalogosService'
@@ -212,7 +212,9 @@ export function InicioPanel({ modo, debajo }: { modo: 'concesionario' | 'red'; d
       .then(([l, h, t, obj]) => {
         setLeads(l)
         setHistorico(h)
-        setTareas(t)
+        // Ve las oportunidades de su sede, pero sus tareas pendientes son solo las de las que lleva él.
+        const ajenas = new Set(l.filter((x) => !esSuOportunidad(x, usuario)).map((x) => x.fl_leadid))
+        setTareas(t ? t.filter((x) => !ajenas.has(x._fl_lead_value)) : t)
         setObjetivos(obj)
       })
       .finally(() => setCargando(false))

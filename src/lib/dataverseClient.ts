@@ -81,6 +81,8 @@ export const Tables = {
   Adjunto: 'annotations',
   Asignacion: 'fl_asignacions',
   Notificacion: 'fl_notificacions',
+  Importacion: 'fl_importacions',
+  Cambio: 'fl_cambios',
 } as const
 
 interface EntityItem {

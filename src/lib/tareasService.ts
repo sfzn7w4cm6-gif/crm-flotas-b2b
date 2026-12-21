@@ -1,5 +1,6 @@
 import { createRecord, listRecords, Tables, updateRecord } from './dataverseClient'
 import { EstadoTarea } from './types'
+import { crearDeLead } from './propietario'
 import type { Objetivo, Tarea, TipoTarea } from './types'
 
 const TAREA_SELECT = 'fl_tareaid,fl_titulo,fl_tipo,fl_fecha,fl_estado,fl_notas,fl_resultado,fl_enlace,createdon,_fl_lead_value'
@@ -28,7 +29,7 @@ export interface NuevaTareaInput {
 
 /** Crea la tarea y devuelve su id. Los adjuntos los sube quien llama (ver adjuntosService). */
 export async function crearTarea(leadId: string, input: NuevaTareaInput): Promise<string> {
-  return createRecord(Tables.Tarea, {
+  return crearDeLead(Tables.Tarea, leadId, {
     fl_titulo: input.titulo,
     fl_tipo: input.tipo,
     fl_fecha: input.fecha,

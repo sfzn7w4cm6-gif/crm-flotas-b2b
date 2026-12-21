@@ -56,6 +56,44 @@ export async function fetchComercialesDeSede(ubicacionId: string, concesionarioI
   })
 }
 
+/** Un comercial del concesionario y las sedes que lleva (vacío = el concesionario entero). */
+export interface ComercialConSedes {
+  usuario: UsuarioApp
+  entero: boolean
+  sedes: Ubicacion[]
+}
+
+/** Todos los usuarios activos que llevan algo de ese concesionario, con sus sedes (para el equipo de ventas). */
+export async function fetchComercialesDeConcesionario(concesionarioId: string): Promise<ComercialConSedes[]> {
+  const [asignaciones, sedes] = await Promise.all([
+    listRecords<Asignacion>(Tables.Asignacion, { select: ASIGNACION_SELECT, filter: `_fl_concesionario_value eq ${concesionarioId}` }),
+    listRecords<Ubicacion>(Tables.Ubicacion, {
+      select: 'fl_ubicacionid,fl_nombre,fl_activo,_fl_concesionario_value,_fl_equipo_value',
+      filter: `fl_activo eq true and _fl_concesionario_value eq ${concesionarioId}`,
+      orderby: 'fl_nombre asc',
+    }),
+  ])
+  const ids = [...new Set(asignaciones.map((a) => a._fl_usuarioapp_value))]
+  if (!ids.length) return []
+  const bloques: string[][] = []
+  for (let i = 0; i < ids.length; i += 30) bloques.push(ids.slice(i, i + 30))
+  const usuarios = (
+    await Promise.all(
+      bloques.map((b) =>
+        listRecords<UsuarioApp>(Tables.UsuarioApp, { select: USUARIO_SELECT, filter: `fl_activo eq true and (${b.map((id) => `fl_usuarioappid eq ${id}`).join(' or ')})` }),
+      ),
+    )
+  ).flat()
+  return usuarios
+    .map((usuario) => {
+      const suyas = asignaciones.filter((a) => a._fl_usuarioapp_value === usuario.fl_usuarioappid)
+      const entero = suyas.some((a) => !a._fl_ubicacion_value)
+      return { usuario, entero, sedes: entero ? sedes : sedes.filter((s) => suyas.some((a) => a._fl_ubicacion_value === s.fl_ubicacionid)) }
+    })
+    .filter((c) => c.sedes.length > 0)
+    .sort((a, b) => a.usuario.fl_nombre.localeCompare(b.usuario.fl_nombre))
+}
+
 // ---------------------------------------------------------------- administración de usuarios
 
 /** Una fila de acceso tal como se edita en la pantalla: concesionario entero (sin sede) o una sede. */
@@ -202,6 +240,26 @@ export async function guardarUsuario(
       if (!/duplicate|already|ya existe|does not exist|no existe/i.test(m)) avisos.push(`No se pudo actualizar su acceso a las empresas de ${c.fl_nombre}: ${m}`)
     }
   }
+
+  // Equipos de sede (dueños de las oportunidades): miembro de los de las sedes que lleva, sea
+  // una a una o por llevar el concesionario entero.
+  const cubre = (lista: { concesionarioId: string; ubicacionId?: string }[], s: Ubicacion) =>
+    lista.some((a) => (a.ubicacionId ? a.ubicacionId === s.fl_ubicacionid : a.concesionarioId === s._fl_concesionario_value))
+  const accesosAntes = asignacionesActuales.map((a) => ({ concesionarioId: a._fl_concesionario_value, ubicacionId: a._fl_ubicacion_value }))
+  const accesosDespues = datos.activo ? accesos : []
+  let fallosSede = 0
+  for (const s of ubicaciones) {
+    const equipo = s._fl_equipo_value
+    if (!equipo) continue
+    try {
+      if (cubre(accesosDespues, s)) await relateRecords('teams', equipo, 'teammembership_association', 'systemusers', systemUserId)
+      else if (cubre(accesosAntes, s)) await unrelateRecords('teams', equipo, 'teammembership_association', 'systemusers', systemUserId)
+    } catch (e) {
+      const m = e instanceof Error ? e.message : ''
+      if (!/duplicate|already|ya existe|does not exist|no existe/i.test(m)) fallosSede++
+    }
+  }
+  if (fallosSede) avisos.push(`No se pudo actualizar su acceso a las oportunidades de ${fallosSede} sede(s). Vuelve a guardar el usuario.`)
 
   // Las cuentas de administración se gestionan a mano: pueden tener varios roles a propósito.
   if (datos.rol !== RolApp.Administrador) {

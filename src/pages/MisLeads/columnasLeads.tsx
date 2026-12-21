@@ -3,7 +3,7 @@ import { EnlaceEmpresa } from '../../components/EnlaceEmpresa'
 import { DescuentoPendienteBadge, FaseBadge } from '../../components/StatusBadge'
 import { descuentoPendiente, descuentoTotal, formatoPorcentaje } from '../../lib/descuento'
 import { fechaCorta } from '../../lib/formato'
-import { FaseLabel, ModoFinanciacionLabel, PlazoDecisionLabel } from '../../lib/types'
+import { CanalVentaLabel, FaseLabel, ModoFinanciacionLabel, PlazoDecisionLabel } from '../../lib/types'
 import type { Lead } from '../../lib/types'
 
 // Columnas de las tablas de Mis leads y Seguimiento. Cada una es un campo de la ficha de la
@@ -41,6 +41,9 @@ export type ColKey =
   | 'observaciones'
   | 'descuento'
   | 'oferta'
+  | 'formaAlta'
+  | 'canal'
+  | 'buyback'
 
 /** En móvil cada fila de la tabla es una tarjeta: qué columnas hacen de título, de dato
  *  auxiliar (arriba a la derecha) y de estado. El resto van como «etiqueta: valor». */
@@ -151,3 +154,32 @@ export const COLUMNAS: ColumnDef[] = [
   },
   texto('oferta', 'Condiciones de la oferta', (l) => l.fl_ofertacondiciones),
 ]
+
+/** Solo para el equipo de ventas: si la oportunidad se dio de alta en la app o viene de una carga. */
+export const COLUMNA_FORMA_ALTA: ColumnDef = {
+  key: 'formaAlta',
+  label: 'Forma de alta',
+  sortable: true,
+  render: (l) => (l._fl_importacion_value ? 'Importación' : 'Creada en la app'),
+  valor: (l) => (l._fl_importacion_value ? 'importación' : 'creada en la app'),
+  exportar: (l) =>
+    l._fl_importacion_value ? `Importación${l['_fl_importacion_value@OData.Community.Display.V1.FormattedValue'] ? `: ${l['_fl_importacion_value@OData.Community.Display.V1.FormattedValue']}` : ''}` : 'Creada en la app',
+}
+
+/** Solo para el equipo de ventas: canal de venta y buyback, que se indican en Equipo Flotas. */
+export const COLUMNA_CANAL: ColumnDef = {
+  key: 'canal',
+  label: 'Canal de venta',
+  sortable: true,
+  render: (l) => (l.fl_canalventa != null ? CanalVentaLabel[l.fl_canalventa] : ''),
+  valor: (l) => (l.fl_canalventa != null ? CanalVentaLabel[l.fl_canalventa].toLowerCase() : ''),
+  exportar: (l) => (l.fl_canalventa != null ? CanalVentaLabel[l.fl_canalventa] : ''),
+}
+export const COLUMNA_BUYBACK: ColumnDef = {
+  key: 'buyback',
+  label: 'Buyback',
+  sortable: true,
+  render: (l) => (l.fl_buyback === true ? 'Sí' : l.fl_buyback === false && l.fl_canalventa != null ? 'No' : ''),
+  valor: (l) => (l.fl_buyback === true ? 'sí' : l.fl_buyback === false && l.fl_canalventa != null ? 'no' : ''),
+  exportar: (l) => (l.fl_buyback === true ? 'Sí' : l.fl_buyback === false && l.fl_canalventa != null ? 'No' : ''),
+}

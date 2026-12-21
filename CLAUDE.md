@@ -26,6 +26,8 @@
 15. Problemas ya resueltos (no repetirlos)
 16. Diseño
 17. Pendientes conocidos
+18. Visibilidad por sede, importaciones e historial de cambios (20/12/2026)
+19. Equipo Flotas (21/12/2026)
 
 ---
 
@@ -182,7 +184,7 @@ Remove-Item Env:\DV_ENTORNO      # no dejarlo puesto
 
 Reglas para scripts nuevos:
 
-1. Siguiente número libre (el último es `33`).
+1. Siguiente número libre (el último es `39`).
 2. Idempotente: se puede ejecutar dos veces sin romper nada (comprobar si existe antes de
    crear). Si falla a mitad (p. ej. "conexión cerrada por el host"), se vuelve a lanzar.
 3. Solo añadir. No borrar columnas ni bajar privilegios sin acordarlo.
@@ -381,7 +383,7 @@ motivo. La opción 101000007 "8. Fidelización" sigue en Dataverse pero la app n
 - **`fl_tarea`**: tareas de una oportunidad (`fl_titulo`, `fl_tipo`, `fl_fecha`,
   `fl_estado`, `fl_notas`, `fl_enlace`, `fl_lead`; `fl_resultado` es antiguo).
 - **`fl_nota`**: notas (`fl_texto`, `fl_lead`, `fl_tarea` opcional, `fl_autor`).
-- **`annotation`**: adjuntos de tareas y notas (`documentbody`, máx. 5 MB). Al listar no se
+- **`annotation`**: adjuntos de tareas y notas (`documentbody`, máx. 20 MB: ajuste del entorno, script `38-tamano-maximo-de-archivo.ps1`). Al listar no se
   pide el contenido, solo al descargar.
 
 ### Objetivos y notificaciones
@@ -651,3 +653,138 @@ comprueba que no aparecen datos de demo.
   quitarlos cuando todos los concesionarios entren sin problemas.
 - `fl_empresa` tiene columnas de flota y sector sin usar, y `fl_lead` tiene `fl_cuotasobjetivo`,
   `fl_kmtiempo` y `fl_importeventa` sin usar. Se podrían borrar.
+
+## 18. Visibilidad por sede, importaciones e historial de cambios (20/12/2026)
+
+**Estado: publicado solo en DESARROLLO.** Antes de publicar esta versión en producción hay que
+ejecutar allí `35-importaciones-cambios-y-equipos-de-sede.ps1`, después
+`36-numero-de-importacion.ps1`, `37-equipo-flotas.ps1`, `38-tamano-maximo-de-archivo.ps1` y
+`39-ventas-edita-oportunidades-de-equipo.ps1` (la app pide columnas y tablas nuevas; si se publica antes, fallan todas las
+lecturas de oportunidades). `fl_importacion` y `fl_cambio` ya figuran como orígenes nativos en `power.config.json` y viajan con
+`pac code push`: **no** hay que ejecutar `pac code add-data-source` contra producción. Hacerlo todo seguido y fuera de horario:
+entre los scripts y la publicación, la app antigua no entiende los equipos de sede ni el nombre «Equipo Flotas». Esta sección sustituye a lo que dicen las secciones 10 a 13 sobre quién ve y quién
+edita una oportunidad.
+
+### Quién ve y quién edita
+
+- **Un equipo propietario por sede**: `team` "CRM Flotas Sede - <sede>", guardado en
+  `fl_ubicacion.fl_equipo`, con el rol Concesionario. Sus miembros son quienes llevan esa sede
+  o el concesionario entero. Lo mantienen `guardarUsuario` y el script 35.
+- **Las oportunidades son del equipo de su sede** (`ownerid`), así que las ven todos sus
+  miembros, las cree quien las cree. Lo que cuelga de ella (líneas, tareas, notas, histórico de
+  fases, adjuntos) se crea también a nombre del equipo: `src/lib/propietario.ts`
+  (`crearDeLead`). Si se crea algo nuevo que cuelgue de una oportunidad, usar ese helper; si
+  no, los compañeros de sede no lo verán.
+- **"Sin concesionario" no tiene equipo**: sus oportunidades siguen siendo de su comercial.
+- **Solo el comercial de la oportunidad la modifica** (`esSuOportunidad`); los compañeros la
+  ven en modo consulta. **Esto lo impone la app, no Dataverse**: el rol Concesionario tiene
+  Escribir Basic y un miembro del equipo podría escribir por la API.
+- Cambiar el comercial de una oportunidad de equipo ya no cambia el propietario.
+- **Oportunidades sin comercial** (solo llegan por importación de Excel, si no se indica el
+  correo): con sede indicada son del equipo de esa sede; sin sede, del equipo del
+  concesionario (`fl_concesionario.fl_equipo`), con una sede provisional. Las ve y las edita
+  todo el que pertenece a ese equipo, y cualquiera puede quedársela con «Asignármela»
+  (`asignarmeOportunidad`): pasa a ser su comercial y la oportunidad, del equipo de su sede.
+- **Equipo de Ventas**: siempre puede corregir el **CIF** (lápiz del bloque Empresa) y cambiar
+  el **comercial**. En las oportunidades **importadas** tiene el botón «Editar esta
+  oportunidad», que abre toda la ficha. Para ello el rol tiene Asignar Global en la
+  oportunidad y sus tablas hijas y Escribir Global en `fl_empresa`. Y, como no es miembro de los
+  equipos de sede, **Crear y Escribir Global** en la oportunidad y lo que cuelga de ella (script 39):
+  sin eso el cambio de fase fallaba y lo que añadía quedaba a su nombre, invisible para el
+  concesionario (comprobado el 21/12/2026 con una cuenta que solo tiene el rol de ventas; con una
+  de administrador no se reproduce). `crearDeLead`, si no puede crear a nombre del equipo, crea y asigna.
+- En Inicio, las tareas pendientes de un concesionario son solo las de sus oportunidades.
+
+### Importaciones
+
+- **`fl_importacion`**: una fila por carga (`fl_numero` autonumérico `IMP-0001`, `fl_nombre`, `fl_tipo` Histórico / Importación de
+  Excel, `fl_fecha`, `fl_archivo`, `fl_realizadapor`, `fl_numoportunidades`).
+  `fl_lead.fl_importacion` enlaza cada oportunidad con su carga; vacío = creada en la app.
+- Pantalla **`/importaciones`** (ventas y administración): tabla de cargas con filtros
+  (buscador, fecha, quién la hizo y tipo), y debajo las oportunidades de la elegida con lo que
+  le falta a cada una (`faltasDe` en `importacionesService.ts`; se calcula, no se guarda).
+- En **Oportunidades** (`/seguimiento`): filtro y columna «Forma de alta».
+- **Edición de varias a la vez** (`EdicionMasiva.tsx`): en la tabla de oportunidades de una
+  importación se marcan con casillas y «Editar N seleccionadas» abre un panel lateral para
+  cambiar sede, comercial, próxima acción y su fecha, o **dejarlas sin comercial**
+  (`quitarComercial`: pasan al equipo de su sede y cualquiera de él puede asignársela; no vale
+  para "Sin concesionario"). Sede y comercial, solo si todas son del mismo concesionario.
+  Debajo, una tarjeta por oportunidad con **solo sus datos pendientes** (los de `faltasDe`):
+  CIF, contacto, modelo, unidades, descuento del concesionario y próxima acción. La fase no
+  se cambia desde aquí. Cada cambio queda en `fl_cambio`.
+- **Subida de Excel desde la app** (`importacionExcel.ts`, se carga con `import()` porque
+  trae exceljs): «Descargar plantilla» genera un .xlsx con hoja INSTRUCCIONES (pasos y cómo
+  rellenar cada columna), PLANTILLA (desplegables) y LISTAS (concesionarios, sedes, modelos y
+  fases válidos). «Nueva importación» lee el archivo y enseña una **verificación sin guardar
+  nada** (`VerificacionImportacion.tsx`): columnas reconocidas, fallos (esa oportunidad no se
+  carga), avisos (se carga) y lo que se va a crear. Solo al confirmar se crea la
+  `fl_importacion` y sus oportunidades. Una fila por modelo; se agrupa por empresa +
+  concesionario + fase. Sin CIF se pone uno provisional `IMP<aammdd>NNN`. No carga una
+  empresa que ya tenga oportunidad en curso ni repite una que ya exista en la misma fase.
+- **`34-importar-historico.ps1`** carga el histórico del Excel de la red (datos reales: el
+  Excel no va al repositorio). Deja «última acción» vacía y enlaza a la importación
+  "Histórico". CIF provisionales `HIST001`... hasta tener los reales.
+
+### Historial de cambios
+
+- **`fl_cambio`**: una fila por cambio (`fl_titulo` = campo como se ve en pantalla,
+  `fl_campo`, `fl_valoranterior`, `fl_valornuevo`, `fl_autor`, `fl_lead`; la fecha es
+  `createdon`). Lo escribe la app al guardar (`cambiosService.ts`), sin interrumpir nunca el
+  guardado si falla. El concesionario puede crear filas pero no leerlas.
+- Lo ve ventas y administración con el **icono de información** de la cabecera de la ficha
+  (`InfoRegistro.tsx`). Empieza a contar desde que se publica: lo anterior no existe.
+
+### Aviso sobre `pac code add-data-source`
+
+Al registrar una tabla nueva, pac **borró la entrada `fl_notas`** de
+`.power/schemas/appschemas/dataSourcesInfo.ts` (choque de nombres con `annotations`). Tras
+cualquier `pac code add-data-source` hay que comprobar que `fl_notas` sigue ahí; sin ella las
+notas irían por el conector y los concesionarios no podrían usarlas (sección 15.1).
+
+## 19. Equipo Flotas (21/12/2026)
+
+**Estado: solo en DESARROLLO** (va en la misma publicación que la sección 18; antes hay que
+ejecutar `37-equipo-flotas.ps1` en producción).
+
+"Sin concesionario" pasa a llamarse **"Equipo Flotas"** (la sede sigue siendo "Sin sede"). Es la
+gente de EBRO que contacta directamente con las empresas. La app lo reconoce por cualquiera de
+los dos nombres (`asegurarSinConcesionario` / `esSinConcesionario`; en el código se sigue
+llamando así). **No hay rol nuevo**: las reglas dependen de que la oportunidad sea de ese
+concesionario, de modo que los concesionarios y el resto de ventas no cambian.
+
+- **Quién ve qué**: no tiene equipo, así que cada oportunidad (y su empresa) es de su comercial:
+  dos comerciales de Equipo Flotas no ven lo del otro. Ventas lo ve todo, como siempre.
+- **Alguien de ventas puede llevar Equipo Flotas** (casilla en Usuarios y accesos; es lo único
+  que puede llevar un usuario de ventas). Con ello tiene «Nueva oportunidad» en el menú
+  (`soloFlotas` en `navConfig.ts`, `useLlevaFlotas`), elige **qué comercial la gestionará** y
+  trabaja como comercial las que lleva él (`miaDeFlotas` en la ficha). Los comerciales de
+  Equipo Flotas con rol Concesionario solo crean las suyas.
+- **Alta** (`NuevoLead`, `crearOportunidad`): del contacto solo es obligatorio el nombre; no se
+  bloquea aunque la empresa tenga otra oportunidad en curso; se piden **canal de venta**
+  (`fl_lead.fl_canalventa`: Core, Venta directa, Renting, RAC; obligatorio) y **buyback**
+  (`fl_lead.fl_buyback`). La empresa se busca entre las del comercial elegido y, si se crea a
+  nombre de otro, se le asigna (ventas tiene Assign Global en `fl_empresa`).
+  `fl_empresa.fl_oportunidadabierta` solo recuerda la última: en Equipo Flotas no se usa para
+  bloquear.
+- **Ficha**: bloque «Canal de venta y contrato»; en los modelos, **VN / VO** por modelo
+  (`fl_lineaoportunidad.fl_tipovehiculo`); y **Documentos de la oferta**
+  (`OfertaVersiones.tsx`): el PDF de la oferta por versiones. Cada versión es una `fl_nota`
+  con `fl_versionoferta` = número (el PDF va adjunto, el texto es el comentario); no se
+  borran y la última es la vigente. Esas notas no salen en el apartado Notas.
+- **Oportunidades** (`/seguimiento`): columnas «Canal de venta» y «Buyback» y filtro de canal.
+- **Cambio de comercial** (solo ventas y administración; los comerciales de Equipo Flotas no
+  tienen el botón «Cambiar», para que no vean a los demás): la empresa acompaña a la oportunidad
+  (`pasarEmpresaDeFlotas`): pasa al nuevo comercial, se enlaza a la que él ya tuviera con ese
+  CIF o, si la empresa tiene más oportunidades, se le crea una copia. Un comercial sin cuenta
+  vinculada (`fl_systemuserid`) no puede recibir oportunidades de Equipo Flotas (alta, cambio
+  e importación dan error): no las vería.
+- **Importación de Excel**: Equipo Flotas tiene sus reglas (`esFlotas` en `importacionExcel.ts`):
+  comercial obligatorio y con cuenta; el comercial forma parte de la agrupación (misma empresa
+  y fase con dos comerciales = dos oportunidades, cada una con su empresa); no se bloquea por
+  oportunidad en curso ni por repetir fase (solo avisa); columnas CANAL DE VENTA, BUYBACK y
+  VN / VO, que en el resto de concesionarios se ignoran con aviso. «Sin canal de venta» es un dato
+  pendiente más (solo Equipo Flotas) y se completa en la edición de varias a la vez.
+- **Pruebas con permisos reales**: en desarrollo casi todas las cuentas son administradoras. Para
+  probar como ventas sin serlo se puede llamar a la Web API con la cabecera `MSCRMCallerID` de
+  una cuenta que solo tenga ese rol (así se comprobó el alta a nombre de otro y el script 39).
+

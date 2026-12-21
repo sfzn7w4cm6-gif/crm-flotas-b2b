@@ -1,5 +1,6 @@
 import { listRecords, Tables } from './dataverseClient'
 import { cubreSede, fetchAsignaciones } from './asignacionesService'
+import { RolApp } from './types'
 import type { Concesionario, Ubicacion, UsuarioApp } from './types'
 
 export async function fetchConcesionarios(): Promise<Concesionario[]> {
@@ -12,7 +13,7 @@ export async function fetchConcesionarios(): Promise<Concesionario[]> {
 
 export async function fetchUbicaciones(): Promise<Ubicacion[]> {
   return listRecords<Ubicacion>(Tables.Ubicacion, {
-    select: 'fl_ubicacionid,fl_nombre,fl_ciudad,fl_direccion,fl_areamanager,fl_activo,_fl_concesionario_value,_fl_zona_value',
+    select: 'fl_ubicacionid,fl_nombre,fl_ciudad,fl_direccion,fl_areamanager,fl_activo,_fl_concesionario_value,_fl_zona_value,_fl_equipo_value',
     filter: 'fl_activo eq true',
     orderby: 'fl_nombre asc',
   })
@@ -55,7 +56,8 @@ export async function fetchDirectorio(): Promise<{ arbol: NodoDirectorio[]; equi
       })),
   }))
 
-  const equipoVentas = usuarios.filter((u) => !asignaciones.some((a) => a._fl_usuarioapp_value === u.fl_usuarioappid))
+  // Quien es de ventas sigue en el equipo de ventas aunque además lleve Equipo Flotas.
+  const equipoVentas = usuarios.filter((u) => u.fl_rol === RolApp.EquipoVentas || !asignaciones.some((a) => a._fl_usuarioapp_value === u.fl_usuarioappid))
 
   return { arbol, equipoVentas }
 }

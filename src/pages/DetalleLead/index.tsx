@@ -7,9 +7,12 @@ import { NuevaTareaForm } from '../../components/tareas/Tareas'
 import { getRecord, Tables } from '../../lib/dataverseClient'
 import {
   actualizarLead,
+  asignarmeOportunidad,
   cambiarComercial,
   cifEnOtraEmpresa,
   condicionesPorRevisar,
+  esDeEquipoDeSede,
+  esSuOportunidad,
   fetchHistoricoDeFase,
   fetchLead,
   marcarCondicionesRevisadas,
@@ -20,9 +23,9 @@ import { esSinConcesionario } from '../../lib/descuento'
 import { fetchAdjuntos, subirAdjuntos } from '../../lib/adjuntosService'
 import { borrarNota, crearNotaConAdjuntos, fetchNotas } from '../../lib/notasService'
 import { cambiarEstadoTarea, crearTarea, fetchTareasDeLead, tareaAbierta } from '../../lib/tareasService'
-import { fetchComercialesDeSede } from '../../lib/asignacionesService'
+import { fetchComercialesDeConcesionario, fetchComercialesDeSede, type ComercialConSedes } from '../../lib/asignacionesService'
 import { buscarEmpresaDuplicadaEnOtroConcesionario } from '../../lib/empresasService'
-import { fechaLarga } from '../../lib/formato'
+import { fechaLarga, normalizarTexto } from '../../lib/formato'
 import { faltantes, requisitosHasta } from '../../lib/camposFase'
 import { Fase, RolApp } from '../../lib/types'
 import type { Adjunto, Concesionario, Empresa, EstadoTarea, FaseHistorico, Lead, LineaOportunidad, Modelo, Nota, Tarea, Ubicacion, UsuarioApp } from '../../lib/types'
@@ -32,7 +35,10 @@ import { NotasLead } from './NotasLead'
 import { LineasOportunidad } from './LineasOportunidad'
 import { CambioFaseDialog } from './CambioFaseDialog'
 import { AvisoFase } from './AvisoFase'
+import { InfoRegistro } from './InfoRegistro'
 import { OfertaLead } from './OfertaLead'
+import { OfertaVersiones } from './OfertaVersiones'
+import { crearVersionOferta } from '../../lib/notasService'
 import { CierreOperacion } from './CierreOperacion'
 import './DetalleLead.css'
 
@@ -42,6 +48,11 @@ const EMPRESA: DefDato[] = [
   { clave: 'nombreResponsable', label: 'Responsable', tipo: 'texto' },
   { clave: 'telefonoCorporativo', label: 'Teléfono', tipo: 'telefono' },
   { clave: 'emailCorporativo', label: 'E-mail', tipo: 'email' },
+]
+// Solo en las oportunidades de Equipo Flotas.
+const CANAL: DefDato[] = [
+  { clave: 'canalVenta', label: 'Canal de venta', tipo: 'canal' },
+  { clave: 'buyback', label: 'Buyback', tipo: 'siNo' },
 ]
 const FLOTA: DefDato[] = [
   { clave: 'numVehiculosActuales', label: 'Vehículos actuales', tipo: 'numero' },
@@ -65,9 +76,12 @@ const SEGUIMIENTO: DefDato[] = [
 export function DetalleLead() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { effectiveRol, usuario, isAdmin, viewAsRole } = useAuth()
-  const soloLectura = effectiveRol === RolApp.EquipoVentas
-  const veComoVentas = effectiveRol === RolApp.EquipoVentas || (isAdmin && viewAsRole === null)
+  const { effectiveRol, usuario, isAdmin, viewAsRole, sedes } = useAuth()
+  const esVentas = effectiveRol === RolApp.EquipoVentas
+  const veComoVentas = esVentas || (isAdmin && viewAsRole === null)
+  // Ventas puede corregir entera una oportunidad importada, pero solo si lo pide (botón de la cabecera).
+  const [edicionCompleta, setEdicionCompleta] = useState(false)
+  const [verInfo, setVerInfo] = useState(false)
 
   const [lead, setLead] = useState<Lead | null>(null)
   const [historico, setHistorico] = useState<FaseHistorico[]>([])
@@ -135,17 +149,34 @@ export function DetalleLead() {
   if (cargando) return <p className="wizard-loading">Cargando…</p>
   if (!lead) return <p className="wizard-error">No se encontró la oportunidad.</p>
 
+  const importada = !!lead._fl_importacion_value
+  // Un concesionario ve las oportunidades de sus sedes, pero solo modifica las que lleva él.
+  const sinComercial = !lead._fl_comercial_value
+  const deOtroComercial = effectiveRol === RolApp.Concesionario && !esSuOportunidad(lead, usuario)
+  // Equipo Flotas: gente de EBRO que contacta directamente con las empresas. Quien es de ventas y
+  // lleva una de esas oportunidades la trabaja como cualquier comercial.
+  const flotas = esSinConcesionario(lead._fl_concesionario_value)
+  const miaDeFlotas = flotas && !!usuario && lead._fl_comercial_value === usuario.fl_usuarioappid
+  const soloLectura = esVentas ? !((importada && edicionCompleta) || miaDeFlotas) : deOtroComercial
+
   const guardarDatos = async (cambios: ActualizarLeadInput) => {
     if (Object.keys(cambios).length === 0) return
     if (cambios.cif) {
       const otra = await cifEnOtraEmpresa(lead._fl_concesionario_value, cambios.cif, lead._fl_empresa_value)
-      if (otra) throw new Error(`Ese CIF ya es de otra empresa del concesionario: ${otra.fl_razonsocial}.`)
+      if (otra) throw new Error(`Ese CIF ya existe en este concesionario: es el de ${otra.fl_razonsocial}. No se ha cambiado.`)
     }
-    await actualizarLead(lead.fl_leadid, cambios, lead._fl_empresa_value)
+    await actualizarLead(lead.fl_leadid, cambios, lead._fl_empresa_value, lead)
     cargar()
   }
 
-  const notasGenerales = (notas ?? []).filter((n) => !n._fl_tarea_value)
+  // Las versiones del PDF de la oferta se guardan como notas numeradas: no van con las notas.
+  const notasGenerales = (notas ?? []).filter((n) => !n._fl_tarea_value && !n.fl_versionoferta)
+  const versionesOferta = (notas ?? []).filter((n) => !!n.fl_versionoferta).sort((a, b) => (b.fl_versionoferta ?? 0) - (a.fl_versionoferta ?? 0))
+  const subirVersionOferta = async (version: number, comentario: string, archivo: File) => {
+    if (!usuario) throw new Error('No se pudo identificar su usuario.')
+    await crearVersionOferta(lead.fl_leadid, version, comentario, archivo, usuario)
+    await cargarActividad(lead.fl_leadid)
+  }
   const notasPorTarea = new Map<string, Nota[]>()
   for (const n of notas ?? []) if (n._fl_tarea_value) notasPorTarea.set(n._fl_tarea_value, [...(notasPorTarea.get(n._fl_tarea_value) ?? []), n])
 
@@ -162,8 +193,8 @@ export function DetalleLead() {
   const quitarAdjunto = (a: Adjunto) =>
     setAdjuntos((m) => new Map([...m].map(([k, lista]) => [k, lista.filter((x) => x.annotationid !== a.annotationid)])))
 
-  // La gente de "Sin concesionario" negocia directamente: pone también el descuento de marca.
-  const editaDescuentoVentas = veComoVentas || (!soloLectura && esSinConcesionario(lead._fl_concesionario_value))
+  // La gente de Equipo Flotas negocia directamente: pone también el descuento de marca.
+  const editaDescuentoVentas = veComoVentas || (!soloLectura && flotas)
   const guardarLineas = async (cambios: CambioLinea[]) => {
     const nuevas = await guardarCambiosLineas(lead.fl_leadid, cambios, modelos, { borrarMarcaSiCambia: !editaDescuentoVentas })
     setLineas(nuevas)
@@ -188,6 +219,11 @@ export function DetalleLead() {
             <span className="detalle-numero">{lead.fl_numero}</span>
             {concesionario && <span>{concesionario.fl_nombre}</span>}
             {ubicacion && <span>{ubicacion.fl_nombre}</span>}
+            {veComoVentas && importada && (
+              <span>
+                <span className="detalle-etiqueta">Importada</span>
+              </span>
+            )}
             {lead._fl_empresa_value && (
               <button type="button" className="detalle-enlace" onClick={() => navigate(`/empresa/${lead._fl_empresa_value}`)}>
                 Ver empresa y sus oportunidades
@@ -197,6 +233,16 @@ export function DetalleLead() {
         </div>
         <div className="detalle-fase-actions">
           <FaseBadge fase={lead.fl_faseactual} conPunto />
+          {veComoVentas && (
+            <button type="button" className="detalle-info" onClick={() => setVerInfo(true)} aria-label="Información del registro" title="Información del registro">
+              <Icon name="info" size={18} />
+            </button>
+          )}
+          {esVentas && importada && (
+            <button type="button" className="btn-secondary btn-compacto" onClick={() => setEdicionCompleta((v) => !v)}>
+              {edicionCompleta ? 'Terminar edición' : 'Editar esta oportunidad'}
+            </button>
+          )}
           {!soloLectura && lead.fl_faseactual !== Fase.Perdido && (
             <button type="button" className="btn-secondary btn-compacto" onClick={() => setDialogo('fase')}>
               Cambiar fase
@@ -204,6 +250,39 @@ export function DetalleLead() {
           )}
         </div>
       </header>
+
+      {verInfo && <InfoRegistro lead={lead} onCerrar={() => setVerInfo(false)} />}
+
+      {sinComercial && effectiveRol === RolApp.Concesionario && (
+        <p className="detalle-aviso-lectura">
+          <Icon name="info" size={14} />
+          <span>
+            Esta oportunidad <strong>no tiene comercial</strong>: la ven todos los que llevan su sede o su concesionario.
+          </span>
+          <button
+            type="button"
+            className="btn-secondary btn-compacto"
+            onClick={async () => {
+              if (!usuario) return
+              try {
+                await asignarmeOportunidad(lead, usuario, sedes)
+                cargar()
+              } catch (e) {
+                window.alert(e instanceof Error ? e.message : 'No se pudo asignar la oportunidad.')
+              }
+            }}
+          >
+            Asignármela
+          </button>
+        </p>
+      )}
+
+      {deOtroComercial && (
+        <p className="detalle-aviso-lectura">
+          <Icon name="info" size={14} /> Esta oportunidad la lleva <strong>{lead.fl_comercialresponsable || 'otro comercial'}</strong>. Puedes consultarla, pero solo
+          su comercial puede modificarla.
+        </p>
+      )}
 
       {!soloLectura && falta && lead.fl_faseactual !== Fase.Perdido && falta.obligatorios.length + falta.opcionales.length > 0 && (
         <AvisoFase
@@ -238,14 +317,16 @@ export function DetalleLead() {
             defs={EMPRESA}
             lead={lead}
             soloLectura={soloLectura}
+            editables={esVentas ? ['cif'] : undefined}
             onGuardar={guardarDatos}
             despues={
               <>
-                <Comercial lead={lead} usuario={usuario} soloLectura={soloLectura} onCambiado={(salgo) => (salgo ? navigate('/mis-leads') : cargar())} />
+                <Comercial lead={lead} usuario={usuario} soloLectura={(soloLectura && !esVentas) || (flotas && effectiveRol === RolApp.Concesionario)} todos={veComoVentas} sedeNombre={ubicacion?.fl_nombre} onCambiado={(salgo) => (salgo && !veComoVentas ? navigate('/mis-leads') : cargar())} />
                 <Dato label="Area manager EBRO" valor={ubicacion?.fl_areamanager} />
               </>
             }
           />
+          {flotas && <BloqueDatos titulo="Canal de venta y contrato" defs={CANAL} lead={lead} soloLectura={soloLectura} onGuardar={guardarDatos} />}
           <BloqueDatos titulo="Situación de la flota" defs={FLOTA} lead={lead} soloLectura={soloLectura} onGuardar={guardarDatos} />
           <BloqueDatos
             titulo="Necesidad y oportunidad"
@@ -259,6 +340,7 @@ export function DetalleLead() {
                 textoAnterior={lead.fl_modelosinteres}
                 soloLectura={soloLectura}
                 version={versionLineas}
+                conTipoVehiculo={flotas}
                 onLineas={(l, m) => {
                   setLineas(l)
                   if (m.length) setModelos(m)
@@ -277,6 +359,7 @@ export function DetalleLead() {
             otraEmpresa={veComoVentas ? otraEmpresa : null}
             otroConcesionarioNombre={otroConcesionarioNombre}
           />
+          {flotas && <OfertaVersiones versiones={versionesOferta} adjuntos={adjuntos} soloLectura={soloLectura} onSubir={subirVersionOferta} />}
           <BloqueDatos
             titulo="Seguimiento"
             defs={[
@@ -314,7 +397,7 @@ export function DetalleLead() {
                 onCancelar={() => setCreandoTarea(false)}
                 onGuardar={async ({ adjuntos: archivos, ...input }) => {
                   const tareaId = await crearTarea(lead.fl_leadid, input)
-                  if (archivos?.length) await subirAdjuntos({ tipo: 'tarea', id: tareaId }, archivos)
+                  if (archivos?.length) await subirAdjuntos({ tipo: 'tarea', id: tareaId }, archivos, lead.fl_leadid)
                   setCreandoTarea(false)
                   await cargarActividad(lead.fl_leadid)
                 }}
@@ -360,46 +443,61 @@ export function DetalleLead() {
 }
 
 /**
- * Comercial responsable: se cambia entre los usuarios de la misma sede. Si el elegido tiene usuario
- * vinculado, la oportunidad pasa a ser suya y quien la cede deja de verla (se avisa antes).
+ * Comercial responsable. Un concesionario elige entre quienes llevan la sede de la oportunidad.
+ * El equipo de ventas, entre todos los comerciales del concesionario, con buscador: si el elegido
+ * no lleva esa sede, la oportunidad pasa a una de las suyas.
  */
 function Comercial({
   lead,
   usuario,
   soloLectura,
+  todos,
+  sedeNombre,
   onCambiado,
 }: {
   lead: Lead
   usuario: UsuarioApp | null
   soloLectura: boolean
+  /** Equipo de ventas y administración: todos los comerciales del concesionario. */
+  todos: boolean
+  sedeNombre?: string
   onCambiado: (dejoDeVerla: boolean) => void
 }) {
-  const [opciones, setOpciones] = useState<UsuarioApp[] | null>(null)
+  const [opciones, setOpciones] = useState<ComercialConSedes[] | null>(null)
   const [elegido, setElegido] = useState('')
+  const [busqueda, setBusqueda] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const abrir = async () => {
     setError(null)
+    setBusqueda('')
     try {
-      const lista = await fetchComercialesDeSede(lead._fl_ubicacion_value, lead._fl_concesionario_value)
+      const lista: ComercialConSedes[] = todos
+        ? await fetchComercialesDeConcesionario(lead._fl_concesionario_value)
+        : (await fetchComercialesDeSede(lead._fl_ubicacion_value, lead._fl_concesionario_value)).map((u) => ({ usuario: u, entero: false, sedes: [] }))
       setOpciones(lista)
-      setElegido(lead._fl_comercial_value ?? '')
+      setElegido(lead._fl_comercial_value ?? (todos ? '' : (lista[0]?.usuario.fl_usuarioappid ?? '')))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar los comerciales.')
     }
   }
   const guardar = async () => {
-    const c = opciones?.find((o) => o.fl_usuarioappid === elegido)
-    if (!c || c.fl_usuarioappid === lead._fl_comercial_value) {
+    const o = opciones?.find((x) => x.usuario.fl_usuarioappid === elegido)
+    if (!o || elegido === lead._fl_comercial_value) {
       setOpciones(null)
       return
     }
-    const cedo = !!c._fl_systemuserid_value && c.fl_usuarioappid !== usuario?.fl_usuarioappid
+    const c = o.usuario
+    // Ventas puede elegir a alguien de otra sede del concesionario: la oportunidad se va con él.
+    const nuevaSede = todos && !o.sedes.some((s) => s.fl_ubicacionid === lead._fl_ubicacion_value) ? o.sedes[0] : undefined
+    if (nuevaSede && !window.confirm(`${c.fl_nombre} no lleva ${sedeNombre ?? 'la sede de esta oportunidad'}. La oportunidad pasará a ${nuevaSede.fl_nombre}. ¿Continuar?`)) return
+    // Solo se cede de verdad si la oportunidad es de una persona y no del equipo de su sede.
+    const cedo = !todos && !!c._fl_systemuserid_value && c.fl_usuarioappid !== usuario?.fl_usuarioappid && !(await esDeEquipoDeSede(lead.fl_leadid))
     if (cedo && !window.confirm(`La oportunidad pasará a ${c.fl_nombre}, con sus tareas y notas. Si no eres administrador, dejarás de verla. ¿Continuar?`)) return
     setGuardando(true)
     try {
-      const { reasignada } = await cambiarComercial(lead, c)
+      const { reasignada } = await cambiarComercial(lead, c, nuevaSede, sedeNombre)
       setOpciones(null)
       onCambiado(reasignada && c.fl_usuarioappid !== usuario?.fl_usuarioappid)
     } catch (e) {
@@ -409,15 +507,60 @@ function Comercial({
     }
   }
 
+  const visibles = (opciones ?? []).filter((o) => {
+    if (!busqueda.trim()) return true
+    const t = normalizarTexto(`${o.usuario.fl_nombre} ${o.usuario.fl_correo} ${o.sedes.map((s) => s.fl_nombre).join(' ')}`)
+    return normalizarTexto(busqueda).split(/\s+/).every((p) => t.includes(p))
+  })
+
   return (
-    <div className="dato">
+    <div className={`dato${opciones && todos ? ' is-ancho' : ''}`}>
       <dt>Comercial</dt>
-      {opciones ? (
+      {opciones && todos ? (
+        <dd className="comercial-selector">
+          <input
+            type="search"
+            placeholder="Buscar por nombre, correo o sede…"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            disabled={guardando}
+            autoFocus
+          />
+          <div className="comercial-lista" role="listbox">
+            {visibles.map((o) => (
+              <button
+                key={o.usuario.fl_usuarioappid}
+                type="button"
+                role="option"
+                aria-selected={elegido === o.usuario.fl_usuarioappid}
+                className={`comercial-opcion${elegido === o.usuario.fl_usuarioappid ? ' is-elegido' : ''}`}
+                onClick={() => setElegido(o.usuario.fl_usuarioappid)}
+                disabled={guardando}
+              >
+                <strong>{o.usuario.fl_nombre}</strong>
+                <span>{o.entero ? 'Todo el concesionario' : o.sedes.map((s) => s.fl_nombre).join(', ')}</span>
+              </button>
+            ))}
+            {visibles.length === 0 && <p className="flow-meta">{opciones.length ? 'Ningún comercial con ese texto.' : 'Este concesionario no tiene comerciales activos.'}</p>}
+          </div>
+          <div className="comercial-acciones">
+            <span className="flow-meta">
+              {visibles.length} de {opciones.length} comerciales del concesionario
+            </span>
+            <button type="button" className="btn-link" onClick={() => setOpciones(null)} disabled={guardando}>
+              Cancelar
+            </button>
+            <button type="button" className="btn-primary btn-sm" onClick={guardar} disabled={guardando || !elegido || elegido === lead._fl_comercial_value}>
+              {guardando ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
+        </dd>
+      ) : opciones ? (
         <dd className="dato-edicion">
           <select value={elegido} onChange={(e) => setElegido(e.target.value)} disabled={guardando}>
             {opciones.map((o) => (
-              <option key={o.fl_usuarioappid} value={o.fl_usuarioappid}>
-                {o.fl_nombre}
+              <option key={o.usuario.fl_usuarioappid} value={o.usuario.fl_usuarioappid}>
+                {o.usuario.fl_nombre}
               </option>
             ))}
           </select>
@@ -430,7 +573,7 @@ function Comercial({
         </dd>
       ) : (
         <dd className={lead.fl_comercialresponsable ? undefined : 'is-vacio'}>
-          {lead.fl_comercialresponsable || '—'}
+          {lead.fl_comercialresponsable || 'Sin comercial'}
           {!soloLectura && (
             <button type="button" className="dato-cambiar" onClick={abrir}>
               Cambiar

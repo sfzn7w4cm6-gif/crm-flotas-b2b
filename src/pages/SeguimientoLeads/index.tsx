@@ -15,12 +15,13 @@ import { claveComercial, coincideBusqueda, coincideModelo, fetchTextosExtra, opc
 import { fetchConcesionarios, fetchUbicaciones, fetchUsuariosApp } from '../../lib/usuariosService'
 import { comercialesDeSedes, fetchAsignaciones } from '../../lib/asignacionesService'
 import { fetchZonas } from '../../lib/catalogosService'
+import { CanalVentaLabel } from '../../lib/types'
 import type { Asignacion, Concesionario, Fase, Lead, Modelo, Ubicacion, UsuarioApp, Zona } from '../../lib/types'
 import { descargarExcel } from '../../lib/excelExport'
 import { ConfigTarjetas, VistaPipeline } from '../MisLeads/VistaPipeline'
 import { guardarCamposTarjeta, leerCamposTarjeta, type CampoTarjeta } from '../MisLeads/camposTarjeta'
 import { fasesDeUrl, OPCIONES_FASE } from '../MisLeads/opcionesFase'
-import { COLUMNAS, ROL_TARJETA, type ColKey } from '../MisLeads/columnasLeads'
+import { COLUMNAS as COLUMNAS_BASE, COLUMNA_BUYBACK, COLUMNA_CANAL, COLUMNA_FORMA_ALTA, ROL_TARJETA, type ColKey } from '../MisLeads/columnasLeads'
 import '../MisLeads/MisLeads.css'
 
 type Vista = 'tabla' | 'pipeline'
@@ -35,6 +36,14 @@ function leerVista(): Vista {
 }
 
 type SortDir = 'asc' | 'desc'
+
+// Ventas ve además cómo se dio de alta cada oportunidad.
+const COLUMNAS = [...COLUMNAS_BASE, COLUMNA_FORMA_ALTA, COLUMNA_CANAL, COLUMNA_BUYBACK]
+const OPCIONES_CANAL = Object.entries(CanalVentaLabel).map(([value, label]) => ({ value, label }))
+const OPCIONES_FORMA_ALTA = [
+  { value: 'app', label: 'Creada en la app' },
+  { value: 'importacion', label: 'Importación' },
+]
 
 const ORDEN_INICIAL: ColKey[] = COLUMNAS.map((c) => c.key)
 const COLUMNAS_VISIBLES_POR_DEFECTO: ColKey[] = ['numero', 'empresa', 'concesionario', 'comercial', 'fase', 'vehiculos', 'descuento', 'proximaAccion', 'fechaProximaAccion']
@@ -62,6 +71,8 @@ export function SeguimientoLeads() {
   const [fases, setFases] = useState<Fase[]>(() => fasesDeUrl(params))
   const [modelosSel, setModelosSel] = useState<string[]>([])
   const [empresasSel, setEmpresasSel] = useState<string[]>([])
+  const [formaAltaSel, setFormaAltaSel] = useState<string[]>([])
+  const [canalesSel, setCanalesSel] = useState<string[]>([])
   const [busqueda, setBusqueda] = useState('')
   // Desde el aviso de Inicio se llega con ?descuento=pendiente.
   const [soloSinDescuento, setSoloSinDescuento] = useState(() => params.get('descuento') === 'pendiente')
@@ -191,18 +202,20 @@ export function SeguimientoLeads() {
       if (fases.length && !fases.includes(l.fl_faseactual)) return false
       if (empresasSel.length && !(l._fl_empresa_value && empresasSel.includes(l._fl_empresa_value))) return false
       if (mods.length && !coincideModelo(l, mods)) return false
+      if (formaAltaSel.length && !formaAltaSel.includes(l._fl_importacion_value ? 'importacion' : 'app')) return false
+      if (canalesSel.length && !canalesSel.includes(String(l.fl_canalventa ?? ''))) return false
       if (soloSinDescuento && !descuentoPendiente(l)) return false
       if (periodo.length && !dentroDePeriodos(l.fl_fechaprimercontacto ? new Date(l.fl_fechaprimercontacto) : new Date(l.createdon), periodo)) return false
       if (busqueda.trim() && !coincideBusqueda(indice.get(l.fl_leadid) ?? '', busqueda)) return false
       return true
     })
-  }, [leads, indice, modelos, zonasSel, ubicacionIdsDeZona, concesionariosSel, ubicacionesSel, comercialesSel, fases, empresasSel, modelosSel, busqueda, soloSinDescuento, periodo])
+  }, [leads, indice, modelos, zonasSel, ubicacionIdsDeZona, concesionariosSel, ubicacionesSel, comercialesSel, fases, empresasSel, modelosSel, formaAltaSel, canalesSel, busqueda, soloSinDescuento, periodo])
 
   const hayFiltros =
     busqueda.trim() !== '' ||
     soloSinDescuento ||
     periodo.length > 0 ||
-    zonasSel.length + concesionariosSel.length + ubicacionesSel.length + comercialesSel.length + fases.length + modelosSel.length + empresasSel.length > 0
+    zonasSel.length + concesionariosSel.length + ubicacionesSel.length + comercialesSel.length + fases.length + modelosSel.length + empresasSel.length + formaAltaSel.length + canalesSel.length > 0
   const limpiarFiltros = () => {
     setBusqueda('')
     setZonasSel([])
@@ -212,6 +225,8 @@ export function SeguimientoLeads() {
     setFases([])
     setModelosSel([])
     setEmpresasSel([])
+    setFormaAltaSel([])
+    setCanalesSel([])
     setSoloSinDescuento(false)
     setPeriodo([])
   }
@@ -323,6 +338,8 @@ export function SeguimientoLeads() {
           <FiltroMulti etiqueta="Fase" opciones={OPCIONES_FASE} value={fases} onChange={setFases} />
           <FiltroMulti etiqueta="Modelo" opciones={modelos.map((m) => ({ value: m.fl_modeloid, label: m.fl_nombre }))} value={modelosSel} onChange={setModelosSel} />
           <FiltroMulti etiqueta="Empresa" opciones={opcionesEmpresa} value={empresasSel} onChange={setEmpresasSel} />
+          <FiltroMulti etiqueta="Forma de alta" opciones={OPCIONES_FORMA_ALTA} value={formaAltaSel} onChange={setFormaAltaSel} />
+          <FiltroMulti etiqueta="Canal de venta" opciones={OPCIONES_CANAL} value={canalesSel} onChange={setCanalesSel} />
           <FiltroDescuentoPendiente activo={soloSinDescuento} onChange={setSoloSinDescuento} />
           <PeriodoFiltro value={periodo} onChange={setPeriodo} primerAnio={primerAnio} etiqueta="Periodo" />
           {hayFiltros && (

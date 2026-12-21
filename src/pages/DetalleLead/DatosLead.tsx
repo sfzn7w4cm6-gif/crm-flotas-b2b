@@ -4,14 +4,14 @@ import { formatoEuros } from '../../lib/actividadService'
 import { fechaCorta } from '../../lib/formato'
 import { cifNifValido, emailValido, telefonoValido } from '../../lib/validators'
 import type { ActualizarLeadInput } from '../../lib/leadsService'
-import { ModoFinanciacionLabel, PlazoDecisionLabel } from '../../lib/types'
+import { CanalVentaLabel, ModoFinanciacionLabel, PlazoDecisionLabel } from '../../lib/types'
 import type { Lead } from '../../lib/types'
 
 // Bloques de datos de la ficha: se leen en dos columnas compactas y cada bloque se edita en su
 // sitio con el lápiz, sea cual sea la fase. Lo único que no se edita es la fecha de primer
 // contacto (la pone el alta) y lo que viene de la sede (concesionario, instalación, area manager).
 
-export type TipoDato = 'texto' | 'textoLargo' | 'numero' | 'euros' | 'fecha' | 'financiacion' | 'plazo' | 'email' | 'telefono' | 'cif'
+export type TipoDato = 'texto' | 'textoLargo' | 'numero' | 'euros' | 'fecha' | 'financiacion' | 'plazo' | 'email' | 'telefono' | 'cif' | 'canal' | 'siNo'
 export type ClaveDato = keyof ActualizarLeadInput
 
 export interface DefDato {
@@ -47,6 +47,8 @@ function valorDe(lead: Lead, clave: ClaveDato): string {
     observaciones: 'fl_observaciones',
     ofertaCondiciones: 'fl_ofertacondiciones',
     motivoPerdida: 'fl_motivoperdida',
+    canalVenta: 'fl_canalventa',
+    buyback: 'fl_buyback',
   }
   const v = lead[campo[clave]]
   if (v === null || v === undefined) return ''
@@ -64,6 +66,10 @@ function mostrar(def: DefDato, v: string): string {
       return ModoFinanciacionLabel[Number(v) as keyof typeof ModoFinanciacionLabel] ?? ''
     case 'plazo':
       return PlazoDecisionLabel[Number(v) as keyof typeof PlazoDecisionLabel] ?? ''
+    case 'canal':
+      return CanalVentaLabel[Number(v) as keyof typeof CanalVentaLabel] ?? ''
+    case 'siNo':
+      return v === 'true' ? 'Sí' : 'No'
     default:
       return v
   }
@@ -83,8 +89,8 @@ function cambiosDe(defs: DefDato[], valores: Valores, iniciales: Valores): Actua
   for (const d of defs) {
     const v = (valores[d.clave] ?? '').trim()
     if (v === (iniciales[d.clave] ?? '').trim()) continue
-    const numerico = d.tipo === 'numero' || d.tipo === 'euros' || d.tipo === 'financiacion' || d.tipo === 'plazo'
-    r[d.clave] = v === '' ? null : numerico ? Number(v) : v
+    const numerico = d.tipo === 'numero' || d.tipo === 'euros' || d.tipo === 'financiacion' || d.tipo === 'plazo' || d.tipo === 'canal'
+    r[d.clave] = v === '' ? null : d.tipo === 'siNo' ? v === 'true' : numerico ? Number(v) : v
   }
   return r as ActualizarLeadInput
 }
@@ -107,6 +113,7 @@ export function BloqueDatos({
   soloLectura,
   antes,
   despues,
+  editables,
   onGuardar,
 }: {
   titulo: string
@@ -117,12 +124,16 @@ export function BloqueDatos({
   antes?: ReactNode
   /** Datos de solo lectura al final del bloque. */
   despues?: ReactNode
+  /** Campos que se pueden corregir aunque el bloque sea de solo lectura (ventas: el CIF). */
+  editables?: ClaveDato[]
   onGuardar: (cambios: ActualizarLeadInput) => Promise<void>
 }) {
   const [editando, setEditando] = useState(false)
   const [valores, setValores] = useState<Valores>({})
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // En solo lectura, el formulario trae únicamente los campos que sí se pueden corregir.
+  const enForm = soloLectura ? defs.filter((d) => editables?.includes(d.clave)) : defs
   const iniciales = (): Valores => Object.fromEntries(defs.map((d) => [d.clave, valorDe(lead, d.clave).slice(0, d.tipo === 'fecha' ? 10 : undefined)]))
 
   const empezar = () => {
@@ -131,7 +142,9 @@ export function BloqueDatos({
     setEditando(true)
   }
   const guardar = async () => {
-    const fallo = defs.map((d) => errorDe(d, valores[d.clave] ?? '')).find(Boolean)
+    // Lo que no se ha tocado no se valida: un CIF provisional del histórico no impide corregir el resto.
+    const ini = iniciales()
+    const fallo = enForm.map((d) => ((valores[d.clave] ?? '') === (ini[d.clave] ?? '') && ini[d.clave] ? null : errorDe(d, valores[d.clave] ?? ''))).find(Boolean)
     if (fallo) {
       setError(fallo)
       return
@@ -139,7 +152,7 @@ export function BloqueDatos({
     setGuardando(true)
     setError(null)
     try {
-      await onGuardar(cambiosDe(defs, valores, iniciales()))
+      await onGuardar(cambiosDe(enForm, valores, ini))
       setEditando(false)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.')
@@ -152,8 +165,14 @@ export function BloqueDatos({
     <section className={`bloque-datos${editando ? ' is-editando' : ''}`}>
       <header className="bloque-datos-cabecera">
         <h2>{titulo}</h2>
-        {!soloLectura && !editando && (
-          <button type="button" className="bloque-datos-editar" onClick={empezar} aria-label={`Editar ${titulo.toLowerCase()}`} title="Editar">
+        {enForm.length > 0 && !editando && (
+          <button
+            type="button"
+            className="bloque-datos-editar"
+            onClick={empezar}
+            aria-label={`Editar ${titulo.toLowerCase()}`}
+            title={soloLectura ? `Corregir ${enForm.map((d) => d.label).join(', ')}` : 'Editar'}
+          >
             <Icon name="pencil" size={14} />
           </button>
         )}
@@ -162,7 +181,7 @@ export function BloqueDatos({
       {editando ? (
         <div className="bloque-datos-form">
           <div className="datos-form-grid">
-            {defs.map((d) => (
+            {enForm.map((d) => (
               <div key={d.clave} className={`field${d.ancho ? ' is-ancho' : ''}`}>
                 <label>{d.label}</label>
                 <Entrada def={d} valor={valores[d.clave] ?? ''} onChange={(v) => setValores((x) => ({ ...x, [d.clave]: v }))} />
@@ -205,9 +224,18 @@ function Entrada({ def, valor, onChange }: { def: DefDato; valor: string; onChan
       return <input type="email" value={valor} onChange={(e) => onChange(e.target.value)} />
     case 'telefono':
       return <input type="tel" value={valor} onChange={(e) => onChange(e.target.value)} />
+    case 'siNo':
+      return (
+        <select value={valor} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Sin indicar</option>
+          <option value="true">Sí</option>
+          <option value="false">No</option>
+        </select>
+      )
     case 'financiacion':
+    case 'canal':
     case 'plazo': {
-      const opciones = def.tipo === 'financiacion' ? ModoFinanciacionLabel : PlazoDecisionLabel
+      const opciones = def.tipo === 'financiacion' ? ModoFinanciacionLabel : def.tipo === 'canal' ? CanalVentaLabel : PlazoDecisionLabel
       return (
         <select value={valor} onChange={(e) => onChange(e.target.value)}>
           <option value="">Sin indicar</option>

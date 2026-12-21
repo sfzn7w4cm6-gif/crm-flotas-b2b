@@ -287,7 +287,7 @@ export function Configuracion() {
   const filasExportables = useMemo<FilaConfig[]>(() => {
     const sedes: FilaConfig[] = []
     for (const c of [...concesionarios].sort((a, b) => a.fl_nombre.localeCompare(b.fl_nombre, 'es'))) {
-      if (normalizarTexto(c.fl_nombre) === normalizarTexto('Sin concesionario')) continue
+      if ([normalizarTexto('Sin concesionario'), normalizarTexto('Equipo Flotas')].includes(normalizarTexto(c.fl_nombre))) continue
       sedes.push(...(sedesPorConcesionario.get(c.fl_concesionarioid) ?? []))
     }
     return sedes

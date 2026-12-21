@@ -1,11 +1,12 @@
 import { createRecord, deleteRecord, getRecord, listRecords, Tables } from './dataverseClient'
 import type { Adjunto } from './types'
+import { equipoDeLead, propietarioEquipo } from './propietario'
 
 // Adjuntos de tareas y notas, guardados como notas nativas de Dataverse (annotation).
 // Ver scripts/dataverse/22-adjuntos-enlace-notas-tarea.ps1.
 
-/** Límite por archivo: el tamaño máximo de subida por defecto de Dataverse. */
-export const MAX_ADJUNTO_MB = 5
+/** Límite por archivo: el tamaño máximo de subida del entorno (script 38-tamano-maximo-de-archivo.ps1). */
+export const MAX_ADJUNTO_MB = 20
 
 export type DuenoAdjunto = { tipo: 'tarea' | 'nota'; id: string }
 
@@ -50,16 +51,20 @@ export function validarAdjunto(archivo: File): string | null {
   return archivo.size > MAX_ADJUNTO_MB * 1024 * 1024 ? `${archivo.name} pesa más de ${MAX_ADJUNTO_MB} MB.` : null
 }
 
-export async function subirAdjuntos(dueno: DuenoAdjunto, archivos: File[]): Promise<void> {
+/** Con leadId, el archivo queda a nombre del equipo de la sede, para que lo vean quienes la llevan. */
+export async function subirAdjuntos(dueno: DuenoAdjunto, archivos: File[], leadId?: string): Promise<void> {
   const { lookup, tabla } = ENLACE[dueno.tipo]
+  const equipo = leadId ? await equipoDeLead(leadId) : null
   for (const archivo of archivos) {
-    await createRecord(Tables.Adjunto, {
+    const item = {
       subject: archivo.name,
       filename: archivo.name,
       mimetype: archivo.type || 'application/octet-stream',
       documentbody: await leerBase64(archivo),
       [`${lookup}@odata.bind`]: `/${tabla}(${dueno.id})`,
-    })
+    }
+    if (equipo) await createRecord(Tables.Adjunto, { ...item, ...propietarioEquipo(equipo) }).catch(() => createRecord(Tables.Adjunto, item))
+    else await createRecord(Tables.Adjunto, item)
   }
 }
 

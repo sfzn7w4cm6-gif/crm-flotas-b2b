@@ -4,6 +4,7 @@ import { Icon } from '../Icon'
 import { Campanita } from '../Campanita'
 import { NAV_ITEMS } from './navConfig'
 import { useAuth } from '../../context/AuthContext'
+import { useLlevaFlotas } from '../../context/useLlevaFlotas'
 import { RolApp, RolAppLabel } from '../../lib/types'
 import ebroLogo from '../../assets/ebro-logo.png'
 import fotoEbro from '../../assets/ebro-trasera.jpg'
@@ -27,8 +28,11 @@ export function AppShell() {
   // El Administrador real ve siempre todas las pantallas. Al simular "Ver como
   // rol" se respeta el menu restringido de ese rol, que es justo el punto de
   // esa funcion de prueba (igual que en PeopleFlow).
-  const visibleItems = NAV_ITEMS.filter(
-    (item) => !item.roles || (isAdmin && viewAsRole === null) || (effectiveRol !== null && item.roles.includes(effectiveRol)),
+  const llevaFlotas = useLlevaFlotas()
+  const visibleItems = NAV_ITEMS.filter((item) =>
+    isAdmin && viewAsRole === null
+      ? !item.soloFlotas // el administrador ya ve la entrada normal
+      : !item.roles || (effectiveRol !== null && item.roles.includes(effectiveRol) && (!item.soloFlotas || llevaFlotas === true)),
   )
   // La campanita es cosa del equipo de ventas (y del administrador viendo la app normal,
   // no simulando el rol de concesionario): son quienes gestionan % de marca y duplicados.
@@ -43,7 +47,9 @@ export function AppShell() {
 
   // Lo que lleva el usuario: su sede, o cuántas si lleva varias.
   const subtitulo =
-    concesionarios.length > 1
+    effectiveRol === RolApp.EquipoVentas
+      ? `${RolAppLabel[effectiveRol]}${concesionario ? ` · ${concesionario.fl_nombre}` : ''}`
+      : concesionarios.length > 1
       ? `${concesionarios.length} concesionarios · ${sedes.length} sedes`
       : concesionario && sedes.length > 1
         ? `${concesionario.fl_nombre} · ${sedes.length} sedes`

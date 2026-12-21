@@ -253,6 +253,15 @@ function EditorUsuario({
   )
 
   const rolSinSedes = rol === RolApp.EquipoVentas
+  // Equipo Flotas es lo único que puede llevar alguien de ventas: además de ver toda la red, da
+  // de alta oportunidades de ese equipo (a su nombre o al de otro de sus comerciales).
+  const concFlotas = concesionarios.find((c) => [normalizarTexto('Equipo Flotas'), normalizarTexto('Sin concesionario')].includes(normalizarTexto(c.fl_nombre)))
+  const llevaFlotas = !!concFlotas && accesos.some((a) => a.concesionarioId === concFlotas.fl_concesionarioid)
+  const alternarFlotas = () => {
+    if (!concFlotas) return
+    const id = concFlotas.fl_concesionarioid
+    setAccesos((prev) => (prev.some((a) => a.concesionarioId === id) ? prev.filter((a) => a.concesionarioId !== id) : [...prev, { concesionarioId: id }]))
+  }
   const correoRepetido = usuarios.some((u) => u.fl_usuarioappid !== usuario?.fl_usuarioappid && u.fl_correo.toLowerCase() === correo.trim().toLowerCase())
   const faltan = !nombre.trim()
     ? 'Falta el nombre.'
@@ -273,7 +282,7 @@ function EditorUsuario({
         usuario,
         { nombre, correo, rol, telefono, activo },
         asignaciones,
-        rolSinSedes ? [] : accesos,
+        rolSinSedes ? accesos.filter((a) => a.concesionarioId === concFlotas?.fl_concesionarioid) : accesos,
         concesionarios,
         ubicaciones,
       )
@@ -330,7 +339,15 @@ function EditorUsuario({
       </div>
 
       {rolSinSedes ? (
-        <p className="editor-nota">El equipo de ventas ve toda la red: no lleva sedes.</p>
+        <>
+          <p className="editor-nota">El equipo de ventas ve toda la red: no lleva sedes.</p>
+          {concFlotas && (
+            <label className="editor-activo">
+              <input type="checkbox" checked={llevaFlotas} onChange={alternarFlotas} />
+              Lleva {concFlotas.fl_nombre}: además puede dar de alta oportunidades de ese equipo, a su nombre o al de otro de sus comerciales
+            </label>
+          )}
+        </>
       ) : (
         <>
           <h3>Lo que lleva</h3>

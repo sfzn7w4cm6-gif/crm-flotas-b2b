@@ -82,6 +82,14 @@
         "notificaciones": {
           "entitySetName": "fl_notificacions",
           "logicalName": "fl_notificacion"
+        },
+        "importaciones": {
+          "entitySetName": "fl_importacions",
+          "logicalName": "fl_importacion"
+        },
+        "cambios": {
+          "entitySetName": "fl_cambios",
+          "logicalName": "fl_cambio"
         }
       },
       "environmentVariableName": ""

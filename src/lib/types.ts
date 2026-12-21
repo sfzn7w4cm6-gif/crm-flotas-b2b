@@ -114,6 +114,8 @@ export interface Ubicacion {
   fl_activo: boolean
   _fl_concesionario_value: string
   _fl_zona_value?: string
+  /** Equipo propietario de las oportunidades de la sede: lo forman quienes la llevan. */
+  _fl_equipo_value?: string
 }
 
 export interface UsuarioApp {
@@ -134,6 +136,9 @@ export interface UsuarioApp {
 export interface Lead {
   fl_leadid: string
   fl_numero: string
+  /** Solo en Equipo Flotas: canal de venta y si el contrato es con buyback. */
+  fl_canalventa?: CanalVenta | null
+  fl_buyback?: boolean | null
   // seccion 1
   fl_razonsocial: string
   fl_cif: string
@@ -178,6 +183,12 @@ export interface Lead {
   _fl_creadopor_value: string
   _ownerid_value: string
   createdon: string
+  modifiedon?: string
+  /** Carga de la que viene (histórico o Excel); vacío = dada de alta en la app. */
+  _fl_importacion_value?: string
+  '_fl_importacion_value@OData.Community.Display.V1.FormattedValue'?: string
+  '_fl_creadopor_value@OData.Community.Display.V1.FormattedValue'?: string
+  '_modifiedby_value@OData.Community.Display.V1.FormattedValue'?: string
 }
 
 export interface FaseHistorico {
@@ -317,6 +328,7 @@ export interface Empresa {
   _fl_concesionario_value: string
   /** La oportunidad en curso (Prospección a Negociación); vacía si no hay ninguna. */
   _fl_oportunidadabierta_value?: string
+  _ownerid_value?: string
   '_fl_oportunidadabierta_value@OData.Community.Display.V1.FormattedValue'?: string
 }
 
@@ -340,6 +352,8 @@ export interface LineaOportunidad {
   /** Descuentos de la oferta para este modelo, en %. */
   fl_descuentoconcesionario?: number | null
   fl_descuentoventas?: number | null
+  /** Solo en Equipo Flotas: vehículo nuevo o de ocasión. */
+  fl_tipovehiculo?: TipoVehiculo | null
   _fl_lead_value: string
   _fl_modelo_value: string
 }
@@ -353,6 +367,8 @@ export interface Nota {
   fl_texto: string
   createdon: string
   _fl_lead_value: string
+  /** Con número, no es una nota: es esa versión del PDF de la oferta (el texto es el comentario). */
+  fl_versionoferta?: number | null
   /** Si tiene tarea, es una nota de esa tarea; si no, una nota general de la oportunidad. */
   _fl_tarea_value?: string
   _fl_autor_value?: string
@@ -372,3 +388,64 @@ export interface Adjunto {
   _objectid_value: string
   _ownerid_value: string
 }
+
+// ---------------------------------------------------------------- importaciones e historial de cambios
+// Creados en scripts/dataverse/35-importaciones-cambios-y-equipos-de-sede.ps1.
+
+export const TipoImportacion = {
+  Historico: 101000000,
+  Excel: 101000001,
+} as const
+export type TipoImportacion = (typeof TipoImportacion)[keyof typeof TipoImportacion]
+
+export const TipoImportacionLabel: Record<TipoImportacion, string> = {
+  [TipoImportacion.Historico]: 'Histórico',
+  [TipoImportacion.Excel]: 'Importación de Excel',
+}
+
+/** Una carga de oportunidades hecha desde fuera de la app. */
+export interface Importacion {
+  fl_importacionid: string
+  /** Autonumérico IMP-0001 (scripts/dataverse/36). */
+  fl_numero?: string
+  fl_nombre: string
+  fl_tipo?: TipoImportacion
+  fl_fecha?: string
+  fl_archivo?: string
+  fl_realizadapor?: string
+  fl_numoportunidades?: number
+  createdon: string
+}
+
+/** Un cambio en una oportunidad: qué campo, de qué valor a cuál, quién y cuándo (createdon). */
+export interface Cambio {
+  fl_cambioid: string
+  fl_titulo: string
+  fl_campo?: string
+  fl_valoranterior?: string
+  fl_valornuevo?: string
+  fl_autor?: string
+  createdon: string
+}
+
+// ---------------------------------------------------------------- Equipo Flotas
+// Campos que solo se piden en las oportunidades de "Equipo Flotas" (la gente de EBRO que
+// contacta directamente con las empresas). Ver scripts/dataverse/37-equipo-flotas.ps1.
+
+export const CanalVenta = {
+  Core: 101000000,
+  VentaDirecta: 101000001,
+  Renting: 101000002,
+  Rac: 101000003,
+} as const
+export type CanalVenta = (typeof CanalVenta)[keyof typeof CanalVenta]
+export const CanalVentaLabel: Record<CanalVenta, string> = {
+  [CanalVenta.Core]: 'Core',
+  [CanalVenta.VentaDirecta]: 'Venta directa',
+  [CanalVenta.Renting]: 'Renting',
+  [CanalVenta.Rac]: 'RAC',
+}
+
+export const TipoVehiculo = { VN: 101000000, VO: 101000001 } as const
+export type TipoVehiculo = (typeof TipoVehiculo)[keyof typeof TipoVehiculo]
+export const TipoVehiculoLabel: Record<TipoVehiculo, string> = { [TipoVehiculo.VN]: 'VN', [TipoVehiculo.VO]: 'VO' }

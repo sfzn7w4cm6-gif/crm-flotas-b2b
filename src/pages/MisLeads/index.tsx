@@ -6,12 +6,12 @@ import { TablaDesplazable } from '../../components/TablaDesplazable'
 import { Icon } from '../../components/Icon'
 import { useAuth } from '../../context/AuthContext'
 import { Buscador, FiltroMulti, FiltroSimple } from '../../components/filtros/Filtros'
-import { fetchMisLeads } from '../../lib/leadsService'
+import { esSuOportunidad, fetchMisLeads } from '../../lib/leadsService'
 import { fetchMiHistorico } from '../../lib/actividadService'
 import { fetchModelos } from '../../lib/catalogosService'
 import { coincideBusqueda, coincideModelo, fetchTextosExtra, textoBusqueda } from '../../lib/filtrosLeads'
 import { parseFecha } from '../../lib/formato'
-import { Fase } from '../../lib/types'
+import { Fase, RolApp } from '../../lib/types'
 import type { Lead, Modelo } from '../../lib/types'
 import { descargarExcel } from '../../lib/excelExport'
 import { CambioFaseDialog } from '../DetalleLead/CambioFaseDialog'
@@ -56,7 +56,7 @@ const COLUMNAS_POR_DEFECTO: ColKey[] = ['numero', 'empresa', 'fase', 'vehiculos'
 
 export function MisLeads() {
   const [params] = useSearchParams()
-  const { sedes, concesionarios } = useAuth()
+  const { sedes, concesionarios, usuario, effectiveRol } = useAuth()
   const variasSedes = sedes.length > 1
   const COLUMNAS = variasSedes ? TODAS : UNA_SEDE
   const ctx: CtxColumnas = useMemo(
@@ -246,7 +246,14 @@ export function MisLeads() {
     })
   }
 
-  const mover = (lead: Lead, fase: Fase) => setMoviendo({ lead, fase })
+  // Las oportunidades de un compañero de sede se ven, pero no se cambian de fase.
+  const mover = (lead: Lead, fase: Fase) => {
+    if (effectiveRol === RolApp.Concesionario && !esSuOportunidad(lead, usuario)) {
+      window.alert(`Esta oportunidad la lleva ${lead.fl_comercialresponsable || 'otro comercial'}: solo su comercial puede cambiarla de fase.`)
+      return
+    }
+    setMoviendo({ lead, fase })
+  }
 
   const columnasOrdenadas = columnOrder.map((key) => COLUMNAS.find((c) => c.key === key)!).filter((c) => c && visibleColumns.has(c.key))
 

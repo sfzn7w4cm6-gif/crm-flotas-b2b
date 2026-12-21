@@ -109,7 +109,7 @@ export function CambioFaseDialog({
         if (v === '' || v === iniciales[campo]) continue
         cambios[campo] = tipo === 'numero' || tipo === 'euros' || tipo === 'porcentaje' || tipo === 'financiacion' || tipo === 'plazo' ? Number(v) : v
       }
-      await actualizarLead(lead.fl_leadid, cambios as ActualizarLeadInput, lead._fl_empresa_value)
+      await actualizarLead(lead.fl_leadid, cambios as ActualizarLeadInput, lead._fl_empresa_value, lead)
       if (fase !== lead.fl_faseactual) {
         await cambiarFaseLead(lead.fl_leadid, lead.fl_numero, fase, fase === Fase.Perdido ? motivoPerdida.trim() || undefined : undefined, lead._fl_empresa_value)
       }
@@ -190,12 +190,12 @@ export function CambioFaseDialog({
                           {def.label} {obligatorio ? '*' : ''}
                         </label>
                         {def.tipo === 'modelos' ? (
-                          <LineasOportunidad leadId={lead.fl_leadid} textoAnterior={lead.fl_modelosinteres} soloLectura={false} onLineas={alCambiarLineas} />
+                          <LineasOportunidad leadId={lead.fl_leadid} textoAnterior={lead.fl_modelosinteres} soloLectura={false} conTipoVehiculo={esSinConcesionario(lead._fl_concesionario_value)} onLineas={alCambiarLineas} />
                         ) : def.tipo === 'descuentos' ? (
                           tablaModelos
                         ) : def.tipo === 'cierre' ? (
                           <>
-                            <LineasOportunidad leadId={lead.fl_leadid} textoAnterior={lead.fl_modelosinteres} soloLectura={false} onLineas={alCambiarLineas} />
+                            <LineasOportunidad leadId={lead.fl_leadid} textoAnterior={lead.fl_modelosinteres} soloLectura={false} conTipoVehiculo={esSinConcesionario(lead._fl_concesionario_value)} onLineas={alCambiarLineas} />
                             {tablaModelos}
                           </>
                         ) : (

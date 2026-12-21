@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { Icon } from '../../components/Icon'
-import { crearOportunidad, fetchLead, OportunidadDuplicadaError } from '../../lib/leadsService'
+import { asegurarSinConcesionario, crearOportunidad, fetchLead, OportunidadDuplicadaError } from '../../lib/leadsService'
+import { esSinConcesionario } from '../../lib/descuento'
 import { buscarEmpresaPorCif, numeroOportunidadAbierta } from '../../lib/empresasService'
 import { fetchComercialesDeSede } from '../../lib/asignacionesService'
-import { EstadoEmpresa, EstadoEmpresaLabel } from '../../lib/types'
-import type { Empresa, UsuarioApp } from '../../lib/types'
+import { CanalVentaLabel, EstadoEmpresa, EstadoEmpresaLabel, RolApp } from '../../lib/types'
+import type { CanalVenta, Empresa, UsuarioApp } from '../../lib/types'
 import { cifNifValido, emailValido, telefonoValido } from '../../lib/validators'
 import './NuevoLead.css'
 
@@ -32,7 +33,7 @@ type Busqueda =
   | { estado: 'error'; mensaje: string }
 
 export function NuevoLead() {
-  const { usuario, ubicacion, sedes, concesionarios } = useAuth()
+  const { usuario, ubicacion, sedes, concesionarios, effectiveRol } = useAuth()
   const navigate = useNavigate()
   // Desde la ficha de una empresa se llega con su CIF ya puesto.
   const cifInicial = (useLocation().state as { cif?: string } | null)?.cif
@@ -51,38 +52,65 @@ export function NuevoLead() {
   // Quien lleva varias sedes elige en cuál da de alta (por defecto, su sede principal). El
   // concesionario y el area manager salen de esa sede.
   const [sedeId, setSedeId] = useState(ubicacion?.fl_ubicacionid ?? '')
-  const sede = sedes.find((s) => s.fl_ubicacionid === sedeId) ?? ubicacion
+  const sede = sedes.find((s) => s.fl_ubicacionid === sedeId) ?? ubicacion ?? sedes[0]
   const concesionario = concesionarios.find((c) => c.fl_concesionarioid === sede?._fl_concesionario_value) ?? null
   const variosConcesionarios = concesionarios.length > 1
 
+  // Equipo Flotas (gente de EBRO que contacta directamente con las empresas) tiene sus reglas:
+  // solo quien es de ventas elige a nombre de quién va la oportunidad, del contacto solo es
+  // obligatorio el nombre, una empresa puede tener varias oportunidades en curso y se piden el
+  // canal de venta y si hay buyback. Para los concesionarios no cambia nada.
+  const [flotasListo, setFlotasListo] = useState(false)
+  useEffect(() => {
+    asegurarSinConcesionario().then(() => setFlotasListo(true))
+  }, [])
+  const flotas = flotasListo && esSinConcesionario(concesionario?.fl_concesionarioid)
+  const eligeComercial = !flotas || effectiveRol !== RolApp.Concesionario
+  const [canal, setCanal] = useState('')
+  const [buyback, setBuyback] = useState(false)
+
   // El comercial es el propio usuario; puede elegir a otro que lleve la misma sede.
   useEffect(() => {
-    if (!sede || !usuario) return
+    // Hasta saber si es Equipo Flotas no se sabe si puede elegir a otro.
+    if (!sede || !usuario || !flotasListo) return
+    let cancelado = false
+    setComercialId(usuario.fl_usuarioappid)
+    if (!eligeComercial) {
+      setComerciales([usuario])
+      return
+    }
     fetchComercialesDeSede(sede.fl_ubicacionid, sede._fl_concesionario_value)
       .then((lista) => {
-        const conUsuario = lista.some((u) => u.fl_usuarioappid === usuario.fl_usuarioappid) ? lista : [usuario, ...lista]
-        setComerciales(conUsuario)
+        if (!cancelado) setComerciales(lista.some((u) => u.fl_usuarioappid === usuario.fl_usuarioappid) ? lista : [usuario, ...lista])
       })
-      .catch(() => setComerciales([usuario]))
-    setComercialId(usuario.fl_usuarioappid)
-  }, [sede, usuario])
+      .catch(() => {
+        if (!cancelado) setComerciales([usuario])
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [sede, usuario, eligeComercial, flotasListo])
 
   const comercial = comerciales.find((c) => c.fl_usuarioappid === comercialId) ?? usuario ?? undefined
+  // En Equipo Flotas cada comercial tiene sus empresas: se busca entre las de quien va a llevarla,
+  // así que el comercial se elige antes que el CIF.
+  const comercialArriba = flotas && comerciales.length > 1
+  const cuentaComercial = flotas ? comercial?._fl_systemuserid_value : undefined
 
   // Al escribir un CIF válido se busca la empresa en el concesionario.
   const cif = form.cif ?? ''
   useEffect(() => {
     setBusqueda(null)
-    if (!concesionario || !cifNifValido(cif)) return
+    if (!concesionario || !flotasListo || !cifNifValido(cif)) return
     let cancelado = false
     const t = setTimeout(async () => {
       setBusqueda({ estado: 'buscando' })
       try {
-        const empresa = await buscarEmpresaPorCif(concesionario.fl_concesionarioid, cif)
+        const empresa = await buscarEmpresaPorCif(concesionario.fl_concesionarioid, cif, cuentaComercial)
         if (cancelado) return
         if (!empresa) {
           setBusqueda({ estado: 'nueva' })
-        } else if (empresa._fl_oportunidadabierta_value) {
+        } else if (!flotas && empresa._fl_oportunidadabierta_value) {
           const leadId = empresa._fl_oportunidadabierta_value
           const visible = await fetchLead(leadId).catch(() => null)
           if (cancelado) return
@@ -105,7 +133,7 @@ export function NuevoLead() {
       cancelado = true
       clearTimeout(t)
     }
-  }, [cif, concesionario])
+  }, [cif, concesionario, flotasListo, flotas, cuentaComercial])
 
   const faltanPaso = useMemo(() => {
     switch (paso) {
@@ -115,14 +143,23 @@ export function NuevoLead() {
           (busqueda?.estado !== 'nueva' && busqueda?.estado !== 'existe') ||
           !form.razonSocial?.trim() ||
           !comercial ||
-          !sede
+          !sede ||
+          (flotas && !canal)
         )
       case 1:
+        // Equipo Flotas: solo el nombre es obligatorio; teléfono y correo, si se ponen, con buen formato.
+        if (flotas) {
+          return (
+            !form.nombreResponsable?.trim() ||
+            (!!form.telefonoCorporativo?.trim() && !telefonoValido(form.telefonoCorporativo)) ||
+            (!!form.emailCorporativo?.trim() && !emailValido(form.emailCorporativo))
+          )
+        }
         return !form.nombreResponsable || !telefonoValido(form.telefonoCorporativo ?? '') || !emailValido(form.emailCorporativo ?? '')
       default:
         return false
     }
-  }, [paso, form, cif, busqueda, comercial, sede])
+  }, [paso, form, cif, busqueda, comercial, sede, flotas, canal])
 
   const enviar = async () => {
     if (!usuario || !comercial || !sede || faltanPaso) return
@@ -134,9 +171,10 @@ export function NuevoLead() {
           razonSocial: form.razonSocial!.trim(),
           cif,
           nombreResponsable: form.nombreResponsable!,
-          telefonoCorporativo: form.telefonoCorporativo!,
-          emailCorporativo: form.emailCorporativo!,
+          telefonoCorporativo: form.telefonoCorporativo?.trim() ?? '',
+          emailCorporativo: form.emailCorporativo?.trim() ?? '',
           comercial,
+          ...(flotas ? { canalVenta: Number(canal) as CanalVenta, buyback } : {}),
         },
         usuario,
         sede,
@@ -174,8 +212,8 @@ export function NuevoLead() {
         )}
         <div className="wizard-done-actions">
           {resultado.asignadaA ? (
-            <button type="button" className="btn-primary" onClick={() => navigate('/mis-leads')}>
-              Ver mis leads
+            <button type="button" className="btn-primary" onClick={() => navigate(effectiveRol === RolApp.Concesionario ? '/mis-leads' : '/seguimiento')}>
+              {effectiveRol === RolApp.Concesionario ? 'Ver mis leads' : 'Ver oportunidades'}
             </button>
           ) : (
             <button type="button" className="btn-primary" onClick={() => navigate(`/lead/${resultado.leadId}`)}>
@@ -189,6 +227,25 @@ export function NuevoLead() {
       </div>
     )
   }
+
+  const campoComercial = (
+    <Field label={flotas ? 'Comercial que la gestionará' : 'Comercial responsable'} auto={comerciales.length <= 1}>
+      {comerciales.length > 1 ? (
+        <select value={comercialId} onChange={(e) => setComercialId(e.target.value)}>
+          {comerciales.map((c) => (
+            <option key={c.fl_usuarioappid} value={c.fl_usuarioappid}>
+              {c.fl_nombre}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input value={comercial?.fl_nombre ?? ''} readOnly />
+      )}
+      {comercial && comercial.fl_usuarioappid !== usuario?.fl_usuarioappid && !comercial._fl_systemuserid_value && (
+        <span className="field-help">{comercial.fl_nombre} aún no tiene acceso a la app: el lead quedará a tu nombre hasta que lo tenga.</span>
+      )}
+    </Field>
+  )
 
   return (
     <div className="wizard">
@@ -229,6 +286,7 @@ export function NuevoLead() {
                 </select>
               </Field>
             )}
+            {comercialArriba && campoComercial}
             <Field label="CIF / NIF">
               <input value={cif} onChange={(e) => set('cif', e.target.value)} placeholder="B12345678" autoFocus />
               {cif && !cifNifValido(cif) && <span className="field-error">Formato de CIF/NIF/NIE no válido.</span>}
@@ -253,7 +311,10 @@ export function NuevoLead() {
             {busqueda?.estado === 'existe' && (
               <div className="aviso">
                 <strong>Empresa ya registrada · {EstadoEmpresaLabel[busqueda.empresa.fl_estado ?? EstadoEmpresa.ClientePotencial]}</strong>
-                <span>Se creará una nueva oportunidad para ella con sus datos actuales, que puedes revisar.</span>
+                <span>
+                  Se creará una nueva oportunidad para ella con sus datos actuales, que puedes revisar.
+                  {flotas && busqueda.empresa._fl_oportunidadabierta_value ? ' Ya tiene otra oportunidad en curso; esta se añade a ella.' : ''}
+                </span>
               </div>
             )}
             {busqueda?.estado === 'error' && <p className="wizard-error">{busqueda.mensaje}</p>}
@@ -271,24 +332,27 @@ export function NuevoLead() {
                     <input value={sede?.fl_nombre ?? '—'} readOnly />
                   </Field>
                 )}
-                <Field label="Comercial responsable" auto={comerciales.length <= 1}>
-                  {comerciales.length > 1 ? (
-                    <select value={comercialId} onChange={(e) => setComercialId(e.target.value)}>
-                      {comerciales.map((c) => (
-                        <option key={c.fl_usuarioappid} value={c.fl_usuarioappid}>
-                          {c.fl_nombre}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input value={comercial?.fl_nombre ?? ''} readOnly />
-                  )}
-                  {comercial && comercial.fl_usuarioappid !== usuario?.fl_usuarioappid && !comercial._fl_systemuserid_value && (
-                    <span className="field-help">
-                      {comercial.fl_nombre} aún no tiene acceso a la app: el lead quedará a tu nombre hasta que lo tenga.
-                    </span>
-                  )}
-                </Field>
+                {!comercialArriba && campoComercial}
+                {flotas && (
+                  <>
+                    <Field label="Canal de venta">
+                      <select value={canal} onChange={(e) => setCanal(e.target.value)}>
+                        <option value="">Seleccione…</option>
+                        {Object.entries(CanalVentaLabel).map(([v, l]) => (
+                          <option key={v} value={v}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Buyback" ayuda="Si el contrato incluye recompra del vehículo">
+                      <select value={buyback ? 'si' : 'no'} onChange={(e) => setBuyback(e.target.value === 'si')}>
+                        <option value="no">No</option>
+                        <option value="si">Sí</option>
+                      </select>
+                    </Field>
+                  </>
+                )}
                 <Field label="Area Manager EBRO (Zona)" auto>
                   <input value={sede?.fl_areamanager || '—'} readOnly />
                 </Field>
@@ -302,13 +366,13 @@ export function NuevoLead() {
             <Field label="Nombre responsable empresa">
               <input value={form.nombreResponsable ?? ''} onChange={(e) => set('nombreResponsable', e.target.value)} />
             </Field>
-            <Field label="Teléfono corporativo">
+            <Field label="Teléfono corporativo" opcional={flotas}>
               <input value={form.telefonoCorporativo ?? ''} onChange={(e) => set('telefonoCorporativo', e.target.value)} placeholder="600 000 000" />
               {form.telefonoCorporativo && !telefonoValido(form.telefonoCorporativo) && (
                 <span className="field-error">Debe ser un teléfono español válido (9 dígitos).</span>
               )}
             </Field>
-            <Field label="E-mail corporativo">
+            <Field label="E-mail corporativo" opcional={flotas}>
               <input type="email" value={form.emailCorporativo ?? ''} onChange={(e) => set('emailCorporativo', e.target.value)} placeholder="nombre@empresa.com" />
               {form.emailCorporativo && !emailValido(form.emailCorporativo) && <span className="field-error">Formato de e-mail no válido.</span>}
             </Field>

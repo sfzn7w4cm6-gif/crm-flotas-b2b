@@ -77,6 +77,12 @@ o ayuda puntual, **H** = histórico (ya aplicado, se conserva como registro).
 | `31-cargar-usuarios.ps1` | D | Carga de usuarios desde el Excel de responsables. `-Excel <ruta> [-SinConcesionario a@x.com,...] [-Simular]`. |
 | `32-descuento-por-modelo.ps1` | E | Descuentos por modelo, aviso de condiciones, permisos de ventas en las líneas. |
 | `33-importar-objetivos.ps1` | D | Objetivos del mes desde la plantilla (`PLANTILLA`: `DEALER` / `OBJETIVO`). `-Excel <ruta> [-Simular]`. |
+| `34-importar-historico.ps1` | D | Histórico de oportunidades desde el Excel de la red (datos reales: el Excel no va al repositorio). `-Excel <ruta> [-SinComercial] [-TodoEnProceso <empresa>] [-Simular] [-Informe]`. Con `-SinComercial` todas entran sin comercial, a nombre del equipo de su concesionario. |
+| `35-importaciones-cambios-y-equipos-de-sede.ps1` | E | `fl_importacion`, `fl_cambio`, un equipo por sede (`fl_ubicacion.fl_equipo`) y paso de las oportunidades al equipo de su sede. |
+| `36-numero-de-importacion.ps1` | E | `fl_importacion.fl_numero` (autonumérico `IMP-0001`). |
+| `37-equipo-flotas.ps1` | E | "Sin concesionario" pasa a llamarse "Equipo Flotas"; canal de venta, buyback, VN / VO y versión de la oferta; ventas asigna empresas. |
+| `38-tamano-maximo-de-archivo.ps1` | E | Sube a 20 MB el tamaño máximo de los adjuntos del entorno (solo si es menor). |
+| `39-ventas-edita-oportunidades-de-equipo.ps1` | E | Ventas crea y escribe en las oportunidades de los equipos de sede y en lo que cuelga de ellas. |
 
 `-Simular` enseña lo que haría sin escribir nada. Úsalo siempre primero en los scripts de
 carga.

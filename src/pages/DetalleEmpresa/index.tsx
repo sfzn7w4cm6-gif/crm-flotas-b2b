@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useLlevaFlotas } from '../../context/useLlevaFlotas'
+import { esSinConcesionario } from '../../lib/descuento'
 import { FaseBadge } from '../../components/StatusBadge'
 import { Icon } from '../../components/Icon'
 import { buscarEmpresaDuplicadaEnOtroConcesionario, fetchEmpresa, numeroOportunidadAbierta } from '../../lib/empresasService'
@@ -17,6 +19,7 @@ export function DetalleEmpresa() {
   const navigate = useNavigate()
   const { effectiveRol } = useAuth()
   const soloLectura = effectiveRol === RolApp.EquipoVentas
+  const llevaFlotas = useLlevaFlotas()
   // El equipo de ventas ve toda la red: si hay duplicidad, también la oportunidad del otro concesionario.
   const vistaRed = effectiveRol !== RolApp.Concesionario
 
@@ -67,6 +70,9 @@ export function DetalleEmpresa() {
   if (!empresa) return <p className="wizard-error">{error ?? 'No se encontró la empresa.'}</p>
 
   const abierta = empresa._fl_oportunidadabierta_value
+  // Equipo Flotas: quien lo lleva (también desde ventas) abre oportunidades a sus empresas, y
+  // tener una en curso no impide abrir otra.
+  const deFlotas = llevaFlotas === true && esSinConcesionario(empresa._fl_concesionario_value)
   // Con seguridad por comercial, puede haber oportunidades de compañeros que no aparecen en la lista.
   const abiertaOculta = abierta && !oportunidades.some((o) => o.fl_leadid === abierta)
 
@@ -85,7 +91,7 @@ export function DetalleEmpresa() {
           <span className="fase-inicial-chip" title="Pasa a Cliente sola cuando una oportunidad llega a Cierre">
             {EstadoEmpresaLabel[empresa.fl_estado ?? EstadoEmpresa.ClientePotencial]}
           </span>
-          {!soloLectura && !abierta && (
+          {((!soloLectura && !abierta) || deFlotas) && (
             <button type="button" className="btn-primary" onClick={() => navigate('/nuevo-lead', { state: { cif: empresa.fl_cif } })}>
               Nueva oportunidad
             </button>

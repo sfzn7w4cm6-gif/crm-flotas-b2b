@@ -195,6 +195,21 @@ export function NuevoLead() {
     }
   }
 
+  // Quien es de ventas y no lleva Equipo Flotas no da de alta oportunidades (no tiene sede).
+  if (effectiveRol === RolApp.EquipoVentas && !concesionario) {
+    return (
+      <div className="wizard-done">
+        <h1>Nueva oportunidad</h1>
+        <p>Las oportunidades las dan de alta los concesionarios y el Equipo Flotas. Su usuario no lleva ninguno de los dos.</p>
+        <div className="wizard-done-actions">
+          <button type="button" className="btn-primary" onClick={() => navigate('/seguimiento')}>
+            Ver oportunidades
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   if (resultado) {
     return (
       <div className="wizard-done">

@@ -254,7 +254,8 @@ export function EdicionMasiva({
         }
         if (await guardarPendientes(l, actual, pendientes[l.fl_leadid] ?? {})) tocada = true
         if (tocada) r.actualizadas++
-        else if (!r.omitidas.some((o) => o.numero === l.fl_numero)) omitir('Ya tenía esos valores.')
+        else if (!r.omitidas.some((o) => o.numero === l.fl_numero))
+          omitir(!esFaseAbierta(l.fl_faseactual) && (proximaAccion.trim() || fechaProxima) ? 'No está en curso: la próxima acción no se le aplica.' : 'Ya tenía esos valores.')
       } catch (e) {
         omitir(e instanceof Error ? e.message : 'Error desconocido')
       }
